@@ -4,13 +4,17 @@ const account=require('./accounts');
 const prefixes=['/api/auth/','/api/user-coupons','/api/user-purchases'];
 const methods={
  '/api/auth/status':['GET'],'/api/auth/signup':['POST'],'/api/auth/signin':['POST'],
+ '/api/auth/verify-email':['GET'],'/api/auth/resend-verification':['POST'],
+ '/api/auth/forgot-password':['POST'],'/api/auth/reset-password':['POST'],
  '/api/auth/session':['GET'],'/api/auth/profile':['PATCH'],'/api/auth/signout':['POST'],
  '/api/user-coupons':['GET','POST','DELETE'],'/api/user-purchases':['GET','POST','DELETE']
 };
 const safeError=e=>{
  const allowed=['ADDRESS_REQUIRED','VALID_US_ADDRESS_REQUIRED','INVALID_PROFILE_FIELDS','PASSWORD_NEEDS_12_CHARS_WITH_LETTERS_AND_NUMBERS',
  'EMAIL_ALREADY_REGISTERED','INVALID_CREDENTIALS','NAME_REQUIRED','PROFILE_NOT_FOUND',
- 'COUPON_DETAILS_REQUIRED','LINEAR_BARCODE_FORMAT_REQUIRED','INVALID_DISCOUNT','INVALID_RECEIPT'];
+ 'COUPON_DETAILS_REQUIRED','LINEAR_BARCODE_FORMAT_REQUIRED','INVALID_DISCOUNT','INVALID_RECEIPT',
+ 'EMAIL_PROVIDER_NOT_CONFIGURED','EMAIL_DELIVERY_FAILED','EMAIL_NOT_VERIFIED',
+ 'INVALID_VERIFICATION_TOKEN','INVALID_RESET_TOKEN'];
  return allowed.includes(e.message)?e.message:'REQUEST_NOT_COMPLETED';
 };
 async function readBody(req,max=16000){
@@ -34,6 +38,22 @@ async function handler(req,res,host,origin,json){
   json(res,503,{error:'ACCOUNT_SERVICE_UNAVAILABLE',account:account.status()},origin);return true;
  }
  try{
+  if(route==='/api/auth/verify-email'){
+   const profile=await account.verifyEmail(String(host.searchParams.get('token')||''));
+   json(res,200,{status:'ok',verified:true,profile},origin);return true;
+  }
+  if(route==='/api/auth/resend-verification'){
+   await account.resendVerification((await readBody(req)).email);
+   json(res,202,{status:'ok',message:'If that address has an unverified ScanSave account, a verification email is on its way.'},origin);return true;
+  }
+  if(route==='/api/auth/forgot-password'){
+   await account.requestPasswordReset((await readBody(req)).email);
+   json(res,202,{status:'ok',message:'If that address is registered, a password reset email is on its way.'},origin);return true;
+  }
+  if(route==='/api/auth/reset-password'){
+   const body=await readBody(req),profile=await account.resetPassword(body.token,body.password);
+   json(res,200,{status:'ok',reset:true,profile},origin);return true;
+  }
   if(route==='/api/auth/signup'){
    const result=await account.signup(await readBody(req));
    json(res,201,{status:'ok',...result},origin);return true;

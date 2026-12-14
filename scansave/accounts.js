@@ -1,6 +1,7 @@
 'use strict';
 // ScanSave authenticated persistence. Raw address and session tokens never appear in URLs or logs.
 const crypto=require('node:crypto');
+const email=require('./email');
 const STATES=new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '));
 const clean=(x,max)=>String(x??'').trim().replace(/\s+/g,' ').slice(0,max);
 const emailOK=x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
@@ -34,10 +35,11 @@ function verifyPassword(password,salt,hash){
 function sessionHash(token){return crypto.createHash('sha256').update(token).digest('hex')}
 function bearer(value){const m=/^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(value||'');return m?m[1]:null}
 function configured(){return !!process.env.DATABASE_URL}
-function status(){return {configured:configured(),ready,storage:'postgres',last_error:ready?null:lastError,
-  location_resolution:'postal_and_state_only',geocoding_connected:false,tax_rate_provider_connected:false}}
+function status(){const mail=email.readConfig();return {configured:configured(),ready,storage:'postgres',last_error:ready?null:lastError,
+  location_resolution:'postal_and_state_only',geocoding_connected:false,tax_rate_provider_connected:false,
+  email_verification:{configured:mail.configured,sender_configured:!!mail.from}}}
 function need(){if(!ready||!pool)throw Error('ACCOUNT_STORAGE_UNAVAILABLE')}
-function publicUser(u){return {id:u.id,first_name:u.first_name,last_name:u.last_name,email:u.email,address:u.address,updated_at:u.updated_at}}
+function publicUser(u){return {id:u.id,first_name:u.first_name,last_name:u.last_name,email:u.email,address:u.address,email_verified:!!u.email_verified_at,updated_at:u.updated_at}}
 async function init(){
  if(!configured()){lastError='DATABASE_URL_NOT_CONFIGURED';return false}
  if(initialization)return initialization;
@@ -47,9 +49,12 @@ async function init(){
    pool=new Pool({connectionString:process.env.DATABASE_URL,max:6,idleTimeoutMillis:20000,connectionTimeoutMillis:7000});
    await pool.query('select 1');
    const sql=[
-    'create table if not exists scansave_users (id uuid primary key default gen_random_uuid(), first_name varchar(75) not null,last_name varchar(75) not null,email varchar(255) not null unique,password_salt varchar(80) not null,password_hash varchar(180) not null,address jsonb not null,created_at timestamptz not null default now(),updated_at timestamptz not null default now())',
+    'create table if not exists scansave_users (id uuid primary key default gen_random_uuid(), first_name varchar(75) not null,last_name varchar(75) not null,email varchar(255) not null unique,password_salt varchar(80) not null,password_hash varchar(180) not null,address jsonb not null,email_verified_at timestamptz,created_at timestamptz not null default now(),updated_at timestamptz not null default now())',
+    'alter table scansave_users add column if not exists email_verified_at timestamptz',
     'create table if not exists scansave_sessions (token_hash char(64) primary key,user_id uuid not null references scansave_users(id) on delete cascade,expires_at timestamptz not null,created_at timestamptz not null default now())',
     'create index if not exists ss_sessions_user_idx on scansave_sessions(user_id)',
+    'create table if not exists scansave_email_tokens (token_hash char(64) primary key,user_id uuid not null references scansave_users(id) on delete cascade,kind varchar(24) not null,expires_at timestamptz not null,used_at timestamptz,created_at timestamptz not null default now())',
+    'create index if not exists ss_email_tokens_user_kind_idx on scansave_email_tokens(user_id,kind)',
     "create table if not exists scansave_coupons (id uuid primary key default gen_random_uuid(),user_id uuid not null references scansave_users(id) on delete cascade,store_id varchar(100) not null,title varchar(160) not null,code varchar(140),barcode_value varchar(140),barcode_format varchar(25),discount_type varchar(25) not null default 'unknown',discount_value numeric(12,2),min_spend numeric(12,2),valid_until date,terms varchar(1000) not null default '',channel varchar(30) not null default 'unknown',store_zip char(5),created_at timestamptz not null default now())",
     'create index if not exists ss_coupons_owner_store on scansave_coupons(user_id,store_id)',
     "create table if not exists scansave_purchases (id varchar(120) not null,user_id uuid not null references scansave_users(id) on delete cascade,purchase_date date not null,store_id varchar(100),store_name varchar(160),category varchar(30) not null default 'shopping',before_cents integer not null,paid_cents integer not null,created_at timestamptz not null default now(),primary key(user_id,id),constraint ss_receipt_amounts check(before_cents>=0 and paid_cents>=0 and paid_cents<=before_cents))"
@@ -68,17 +73,27 @@ async function createSession(id,db){
  await db.query("insert into scansave_sessions(token_hash,user_id,expires_at) values($1,$2,now()+interval '30 days')",[sessionHash(token),id]);
  return token;
 }
+function requireEmailProvider(){if(!email.readConfig().configured)throw Error('EMAIL_PROVIDER_NOT_CONFIGURED')}
+async function issueEmailToken(userId,kind,db){
+ const token=email.createToken(),ttl=kind==='verify'?'24 hours':'1 hour';
+ await db.query('delete from scansave_email_tokens where user_id=$1 and kind=$2',[userId,kind]);
+ await db.query("insert into scansave_email_tokens(token_hash,user_id,kind,expires_at) values($1,$2,$3,now()+$4::interval)",[email.digestToken(token),userId,kind,ttl]);
+ return token;
+}
 async function signup(input){
- need();const p=normalizeProfile(input);
+ need();requireEmailProvider();const p=normalizeProfile(input);
  if(!strongPassword(input.password))throw Error('PASSWORD_NEEDS_12_CHARS_WITH_LETTERS_AND_NUMBERS');
  const pwd=hashPassword(input.password),client=await pool.connect();
  try{
   await client.query('begin');
-  const r=await client.query('insert into scansave_users(first_name,last_name,email,password_salt,password_hash,address) values($1,$2,$3,$4,$5,$6::jsonb) returning *',
+  const r=await client.query('insert into scansave_users(first_name,last_name,email,password_salt,password_hash,address,email_verified_at) values($1,$2,$3,$4,$5,$6::jsonb,null) returning *',
     [p.first_name,p.last_name,p.email,pwd.salt,pwd.hash,JSON.stringify(p.address)]);
-  const token=await createSession(r.rows[0].id,client);
-  await client.query('commit');return {token,profile:publicUser(r.rows[0])};
- }catch(e){await client.query('rollback');if(e.code==='23505')throw Error('EMAIL_ALREADY_REGISTERED');throw e}finally{client.release()}
+  const token=await issueEmailToken(r.rows[0].id,'verify',client);
+  await client.query('commit');
+  try{await email.sendEmail(email.buildMessage('verify',{name:p.first_name,email:p.email,token}))}
+  catch{throw Error('EMAIL_DELIVERY_FAILED')}
+  return {verification_required:true,profile:publicUser(r.rows[0])};
+ }catch(e){try{await client.query('rollback')}catch{}if(e.code==='23505')throw Error('EMAIL_ALREADY_REGISTERED');throw e}finally{client.release()}
 }
 async function signin({email,password}){
  need();email=clean(email,255).toLowerCase();
@@ -86,7 +101,53 @@ async function signin({email,password}){
  const r=await pool.query('select * from scansave_users where email=$1',[email]),u=r.rows[0];
  if(!u){hashPassword(password,'abcdefghijklmnopqrstuvwx');throw Error('INVALID_CREDENTIALS')}
  if(!verifyPassword(password,u.password_salt,u.password_hash))throw Error('INVALID_CREDENTIALS');
+ if(!u.email_verified_at)throw Error('EMAIL_NOT_VERIFIED');
  const token=await createSession(u.id,pool);return {token,profile:publicUser(u)};
+}
+async function verifyEmail(token){
+ need();if(typeof token!=='string'||token.length<20)throw Error('INVALID_VERIFICATION_TOKEN');
+ const client=await pool.connect();
+ try{
+  await client.query('begin');
+  const digest=email.digestToken(token);
+  const r=await client.query("select u.* from scansave_email_tokens t join scansave_users u on u.id=t.user_id where t.token_hash=$1 and t.kind='verify' and t.used_at is null and t.expires_at>now() for update",[digest]);
+  if(!r.rows[0])throw Error('INVALID_VERIFICATION_TOKEN');
+  await client.query('update scansave_users set email_verified_at=coalesce(email_verified_at,now()),updated_at=now() where id=$1',[r.rows[0].id]);
+  await client.query('update scansave_email_tokens set used_at=now() where token_hash=$1',[digest]);
+  await client.query('commit');return publicUser({...r.rows[0],email_verified_at:new Date().toISOString()});
+ }catch(e){try{await client.query('rollback')}catch{}throw e}finally{client.release()}
+}
+async function resendVerification(address){
+ need();requireEmailProvider();const normalized=clean(address,255).toLowerCase();if(!emailOK(normalized))return false;
+ const r=await pool.query('select * from scansave_users where email=$1',[normalized]),u=r.rows[0];
+ if(!u||u.email_verified_at)return true;
+ const token=await issueEmailToken(u.id,'verify',pool);
+ try{await email.sendEmail(email.buildMessage('verify',{name:u.first_name,email:u.email,token}))}catch{throw Error('EMAIL_DELIVERY_FAILED')}
+ return true;
+}
+async function requestPasswordReset(address){
+ need();requireEmailProvider();const normalized=clean(address,255).toLowerCase();if(!emailOK(normalized))return false;
+ const r=await pool.query('select * from scansave_users where email=$1',[normalized]),u=r.rows[0];
+ if(!u)return false;
+ const token=await issueEmailToken(u.id,'reset',pool);
+ try{await email.sendEmail(email.buildMessage('reset',{name:u.first_name,email:u.email,token}))}catch{throw Error('EMAIL_DELIVERY_FAILED')}
+ return true;
+}
+async function resetPassword(token,password){
+ need();if(typeof token!=='string'||token.length<20)throw Error('INVALID_RESET_TOKEN');
+ if(!strongPassword(password))throw Error('PASSWORD_NEEDS_12_CHARS_WITH_LETTERS_AND_NUMBERS');
+ const pwd=hashPassword(password),client=await pool.connect();
+ try{
+  await client.query('begin');
+  const digest=email.digestToken(token);
+  const r=await client.query("select u.* from scansave_email_tokens t join scansave_users u on u.id=t.user_id where t.token_hash=$1 and t.kind='reset' and t.used_at is null and t.expires_at>now() for update",[digest]);
+  if(!r.rows[0])throw Error('INVALID_RESET_TOKEN');
+  const u=r.rows[0];
+  const updated=await client.query('update scansave_users set password_salt=$1,password_hash=$2,updated_at=now() where id=$3 returning *',[pwd.salt,pwd.hash,u.id]);
+  await client.query('update scansave_email_tokens set used_at=now() where token_hash=$1',[digest]);
+  await client.query('delete from scansave_sessions where user_id=$1',[u.id]);
+  await client.query('commit');return publicUser({...updated.rows[0],email_verified_at:u.email_verified_at});
+ }catch(e){try{await client.query('rollback')}catch{}throw e}finally{client.release()}
 }
 async function session(token){
  need();if(!/^[A-Za-z0-9_-]{32,256}$/.test(token||''))return null;
@@ -157,4 +218,4 @@ async function listPurchases(uid){
 async function removePurchase(uid,id){
  need();const r=await pool.query('delete from scansave_purchases where user_id=$1 and id=$2 returning id',[uid,id]);return !!r.rowCount;
 }
-module.exports={init,status,normalizeAddress,normalizeProfile,strongPassword,hashPassword,verifyPassword,bearer,normalizeCoupon,normalizePurchase,signup,signin,session,signout,updateProfile,addCoupon,listCoupons,removeCoupon,addPurchase,listPurchases,removePurchase};
+module.exports={init,status,normalizeAddress,normalizeProfile,strongPassword,hashPassword,verifyPassword,bearer,normalizeCoupon,normalizePurchase,signup,signin,verifyEmail,resendVerification,requestPasswordReset,resetPassword,session,signout,updateProfile,addCoupon,listCoupons,removeCoupon,addPurchase,listPurchases,removePurchase};

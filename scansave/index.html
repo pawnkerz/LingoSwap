@@ -253,6 +253,7 @@ details summary:after{content:"+";font-size:20px;color:#75a7eb}details[open] sum
     </div>
     <button id="authSubmit" class="primary" type="submit">CREATE ACCOUNT</button>
     <div id="authMessage" class="status-note" role="status" aria-live="polite"></div>
+    <div class="inline-actions"><button id="forgotPasswordAction" class="secondary" type="button" hidden>Forgot password?</button><button id="resendVerificationAction" class="secondary" type="button" hidden>Resend verification email</button></div>
    </form>
   </section>
   <section id="accountProfile" hidden>
@@ -304,7 +305,7 @@ let brands=FEATURED_BRANDS.slice(),activeCategory='All',query='',visibleLimit=48
 let currentView='home',cameraStream=null,cameraControls=null,frameHandle=0,detecting=false,cameraPurpose='product';
 const tokenStorage=typeof sessionStorage!=='undefined'?sessionStorage:null;
 let accessToken=tokenStorage?.getItem('scansave-access-v1')||null,currentProfile=null,
- accountOnline=false,authMode='signup',returnToStore=false,historyRecords=[],fullIndexLoaded=false;
+ accountOnline=false,authMode='signup',resetToken=null,returnToStore=false,historyRecords=[],fullIndexLoaded=false;
 const HISTORY_KEY='ss-purchases-v1';
 const CATEGORY_ALIAS={'Pharmacy & beauty':'Pharmacy','Clothing':'Apparel','Auto':'Automotive','Home & hardware':'Home'};
 FEATURED_BRANDS.forEach(b=>{b.category=CATEGORY_ALIAS[b.category]||b.category});
@@ -803,14 +804,16 @@ function accountMessage(value,failed=false){
 }
 function updateMode(mode){
  authMode=mode;
- const signup=mode==='signup';
+ const signup=mode==='signup',reset=mode==='reset',signin=mode==='signin';
  $('modeSignUp').classList.toggle('active',signup);
- $('modeSignIn').classList.toggle('active',!signup);
+ $('modeSignIn').classList.toggle('active',signin);
  $('signupFields').hidden=!signup;$('signupAddress').hidden=!signup;
- $('authSubmit').textContent=signup?'CREATE ACCOUNT':'SIGN IN';
- $('accountHeading').textContent=signup?'Create your ScanSave account.':'Welcome back.';
- $('passwordHint').hidden=!signup;
- $('authPassword').autocomplete=signup?'new-password':'current-password';
+ $('authSubmit').textContent=signup?'CREATE ACCOUNT':reset?'RESET PASSWORD':'SIGN IN';
+ $('accountHeading').textContent=signup?'Create your ScanSave account.':reset?'Choose a new password.':'Welcome back.';
+ $('passwordHint').hidden=!(signup||reset);
+ $('authPassword').autocomplete=signin?'current-password':'new-password';
+ $('authEmail').required=!reset;
+ $('forgotPasswordAction').hidden=signup||reset;$('resendVerificationAction').hidden=signup||reset;
  ['authFirst','authLast','authStreet','authCity','authState','authPostal'].forEach(id=>{$(id).required=signup});
  accountMessage('');
 }
@@ -867,8 +870,8 @@ async function onSubmitAuth(ev){
  if(!accountOnline){accountMessage('Secure account storage is not configured. No data was submitted.',true);return}
  const button=$('authSubmit');button.disabled=true;accountMessage('Connecting to your account…');
  try{
-  const endpoint=authMode==='signup'?'/api/auth/signup':'/api/auth/signin';
-  const raw={email:$('authEmail').value.trim(),password:$('authPassword').value};
+  const endpoint=authMode==='signup'?'/api/auth/signup':authMode==='reset'?'/api/auth/reset-password':'/api/auth/signin';
+  const raw=authMode==='reset'?{token:resetToken,password:$('authPassword').value}:{email:$('authEmail').value.trim(),password:$('authPassword').value};
   if(authMode==='signup'){
    raw.first_name=$('authFirst').value.trim();raw.last_name=$('authLast').value.trim();
    raw.address=getAddress('auth');
@@ -876,6 +879,14 @@ async function onSubmitAuth(ev){
   const r=await fetch(API+endpoint,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(raw)});
   const data=await r.json();
   if(!r.ok)throw Error(data.error||'AUTH_FAILED');
+  if(data.verification_required){
+   $('authPassword').value='';
+   accountMessage('Check your email to verify your ScanSave account before signing in.');
+   return;
+  }
+  if(authMode==='reset'){
+   $('authPassword').value='';resetToken=null;updateMode('signin');accountMessage('Password reset. You can sign in with your new password.');return;
+  }
   accessToken=data.token;tokenStorage?.setItem('scansave-access-v1',accessToken);
   $('authPassword').value='';applyProfile(data.profile);
   await refreshSavings();
@@ -883,11 +894,50 @@ async function onSubmitAuth(ev){
   else show('account');
  }catch(e){
   const error=String(e.message||'').replaceAll('_',' ');
+  $('resendVerificationAction').hidden=error!=='EMAIL NOT VERIFIED';
   accountMessage(error==='INVALID CREDENTIALS'?'Email or password not recognized.':
+   error==='EMAIL NOT VERIFIED'?'Verify your email first, then sign in.':
+   error==='INVALID RESET TOKEN'?'This reset link is invalid or expired.':
    error==='EMAIL ALREADY REGISTERED'?'This address may already have an account. Try Sign in.':
+   error==='EMAIL PROVIDER NOT CONFIGURED'?'Email verification is not connected yet. No account was created.':
+   error==='EMAIL DELIVERY FAILED'?'The account could not be completed because the verification email could not be sent.':
    error.toLowerCase().includes('password')?'Use a password of at least 12 characters with letters and numbers.':
    'Could not create or open your account. Check all fields and try again.',true);
  }finally{button.disabled=!accountOnline}
+}
+async function requestPasswordReset(){
+ const address=$('authEmail').value.trim();
+ if(!address){accountMessage('Enter your email address first.',true);return}
+ $('forgotPasswordAction').disabled=true;accountMessage('Requesting a password reset…');
+ try{
+  const r=await fetch(API+'/api/auth/forgot-password',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({email:address})});
+  const data=await r.json();if(!r.ok)throw Error(data.error||'RESET_FAILED');
+  accountMessage(data.message||'If that address is registered, a password reset email is on its way.');
+ }catch(e){accountMessage(String(e.message||'').replaceAll('_',' ').toLowerCase().includes('provider')?'Email recovery is not connected yet.':'Could not request a password reset.',true)}
+ finally{$('forgotPasswordAction').disabled=false}
+}
+async function resendVerificationEmail(){
+ const address=$('authEmail').value.trim();
+ if(!address){accountMessage('Enter your email address first.',true);return}
+ $('resendVerificationAction').disabled=true;accountMessage('Requesting a verification email…');
+ try{
+  const r=await fetch(API+'/api/auth/resend-verification',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({email:address})});
+  const data=await r.json();if(!r.ok)throw Error(data.error||'VERIFY_FAILED');
+  accountMessage(data.message||'If that address has an unverified account, a verification email is on its way.');
+ }catch{accountMessage('Could not request a verification email.',true)}
+ finally{$('resendVerificationAction').disabled=false}
+}
+async function handleEmailLink(){
+ if(typeof location==='undefined')return;
+ const params=new URLSearchParams(location.search),verify=params.get('verify_email'),reset=params.get('reset_password'),token=params.get('token');
+ if(!token||(!verify&&!reset))return;
+ history.replaceState({},'',location.pathname);
+ show('account');
+ if(verify){
+  accountMessage('Verifying your email…');
+  try{const r=await fetch(API+'/api/auth/verify-email?token='+encodeURIComponent(token),{headers:{Accept:'application/json'}});const data=await r.json();if(!r.ok)throw Error(data.error||'VERIFY_FAILED');accountMessage('Your email is verified. You can sign in now.');updateMode('signin')}catch{accountMessage('This verification link is invalid or expired.',true)}
+ }
+ if(reset){resetToken=token;updateMode('reset');accountMessage('Choose a new password, then submit this form.');}
 }
 async function onSaveProfile(ev){
  ev?.preventDefault?.();if(!currentProfile)return;
@@ -928,6 +978,8 @@ async function migrateOldBrowserPurchases(){
 }
 $('modeSignUp').onclick=()=>updateMode('signup');
 $('modeSignIn').onclick=()=>updateMode('signin');
+$('forgotPasswordAction').onclick=requestPasswordReset;
+$('resendVerificationAction').onclick=resendVerificationEmail;
 $('authForm').onsubmit=onSubmitAuth;
 $('profileForm').onsubmit=onSaveProfile;
 $('signOut').onclick=onSignout;
@@ -972,6 +1024,7 @@ async function savePaperCoupon(ev){
 }
 $('paperForm').onsubmit=savePaperCoupon;
 $('scanPaper').onclick=()=>startCamera('paper');
+handleEmailLink();
 bootAccount();
 
 $('brandHome').onclick=()=>show('home');
