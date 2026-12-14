@@ -67,7 +67,8 @@ function normalizeContext(input={}){
   // No raw receipt, order ID or personal barcode is echoed in result.
   has_scanned_barcode:!!toText(input.barcode),
   provided_offer_code:toText(input.promo_code,80)||null,
-  known_item_subtotal:full
+  known_item_subtotal:full,
+  subtotal_consistent:rawSubtotal===null||fromItems===null||rawSubtotal===fromItems
  };
 }
 function normalizeOffer(raw,restaurantId){
@@ -127,6 +128,7 @@ function evaluateOffer(o,ctx,atDate=new Date()){
  const addFail=s=>{if(!failed.includes(s))failed.push(s)};
  const addMissing=s=>{if(!missing.includes(s))missing.push(s)};
  if(ctx.restaurant_id!==o.restaurant_id)addFail('Different restaurant');
+ if(!ctx.subtotal_consistent)addMissing('Entered subtotal does not match item quantities and unit prices');
  if(!o.rules_complete)addMissing('Full promotion rules not available from an approved source');
  if(!o.observed_at)addMissing('No verified source-check date');
  else{
@@ -202,7 +204,7 @@ function evaluateOffer(o,ctx,atDate=new Date()){
 }
 function calculateSavings(o,ctx){
  const total=ctx.subtotal_cents;
- if(total===null||!o.discount)return null;
+ if(total===null||!o.discount||!ctx.subtotal_consistent)return null;
  const d=o.discount;
  let saving=null;
  const scope=[...new Set([...o.rules.item_ids,...(d.item_ids||[])])];
@@ -289,7 +291,7 @@ function matchAndRank(raw,contextInput,now=new Date()){
   eligibility_version:'1.0',evaluated_at:now.toISOString(),
   order_context:{restaurant_id:ctx.restaurant_id,zip:ctx.zip,store_id:ctx.store_id,
    channel:ctx.channel,membership:ctx.membership,local_datetime:ctx.local_datetime,
-   subtotal_cents:ctx.subtotal_cents,items:ctx.items,
+   subtotal_cents:ctx.subtotal_cents,subtotal_consistent:ctx.subtotal_consistent,items:ctx.items,
    barcode:ctx.barcode,has_scanned_barcode:ctx.has_scanned_barcode},
   ranked_offers:all,ranked_combinations:combos,
   best_combination:combos[0]||null,
