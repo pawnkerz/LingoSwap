@@ -3,6 +3,7 @@ const http = require('node:http');
 const comparison=require('./compare');
 const dining=require('./dining');
 const diningOffers=require('./dining-offers');
+const storeDiscovery=require('./store-discovery');
 const { URL } = require('node:url');
 const PORT = Number(process.env.PORT || 10000);
 const ORIGIN = 'https://scansave-beta.onrender.com';
@@ -244,6 +245,9 @@ const server=http.createServer(async(req,res)=>{
  const isDiningEvaluation=host.pathname==='/api/dining/evaluate'&&req.method==='POST';
  if(req.method!=='GET'&&!isDiningEvaluation){json(res,405,{error:'METHOD_NOT_ALLOWED'},origin);return}
  if(host.pathname==='/health'){json(res,200,{ok:true,app:'ScanSave API',
+ brand_directory_size:storeDiscovery.records.length,
+ premium_store_flow_version:'2.0',
+ verified_checkout_barcode_provider:'not_connected',
  comparison_connectors:comparison.RETAILERS.length,
  dining_chains:dining.CHAINS.length,
  dining_evaluation_version:'1.0',
@@ -255,12 +259,42 @@ const server=http.createServer(async(req,res)=>{
  retailer_product_page_reader:'robots-respecting structured data, requires exact barcode',coupon_provider_configured:!!(process.env.SOVRN_SECRET_KEY&&process.env.SOVRN_SITE_API_KEY),
  coupon_provider:'Sovrn product promo codes',coupon_source_status:(process.env.SOVRN_SECRET_KEY&&process.env.SOVRN_SITE_API_KEY)?'configured':'approval_or_keys_required',
  supported_retailer_urls:SUPPORTED_HOSTS.length,price_sources:['UPCitemdb','Open Prices']},origin);return}
- if(!['/api/lookup','/api/offers','/api/compare','/api/retailer-page','/api/dining/chains','/api/dining/search'].includes(host.pathname)){json(res,404,{error:'NOT_FOUND'},origin);return}
+ if(!['/api/lookup','/api/offers','/api/compare','/api/retailer-page','/api/dining/chains','/api/dining/search','/api/dining/evaluate','/api/brands','/api/store-offers'].includes(host.pathname)){json(res,404,{error:'NOT_FOUND'},origin);return}
  const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'anonymous').split(',')[0].trim();
  const t=Date.now();let record=requestLog.get(ip)||{t,used:0};if(t-record.t>60000)record={t,used:0};record.used++;requestLog.set(ip,record);
  if(record.used>20){json(res,429,{error:'RATE_LIMITED'},origin);return}
  if(requestLog.size>10000)requestLog.clear();
+
  try{
+  if(host.pathname==='/api/brands'){
+   const q=text(host.searchParams.get('q')||'',80),category=text(host.searchParams.get('category')||'All',45);
+   const result=storeDiscovery.listBrands({q,category,offset:Number(host.searchParams.get('offset')||0),limit:Number(host.searchParams.get('limit')||48)});
+   json(res,200,{status:'ok',...result},origin);return;
+  }
+  if(host.pathname==='/api/store-offers'){
+   const storeId=text(host.searchParams.get('store_id')||'',90);
+   const zip=text(host.searchParams.get('zip')||'',10);
+   const productURL=text(host.searchParams.get('product_url')||'',1800);
+   const selected=storeDiscovery.records.find(s=>s.id===storeId);
+   if(!selected){json(res,404,{error:'STORE_NOT_FOUND'},origin);return}
+   if(productURL){
+    let parsed;
+    try{parsed=new URL(productURL)}catch{json(res,400,{error:'INVALID_PRODUCT_URL'},origin);return}
+    const domain=selected.domain;
+    if(!domain||parsed.protocol!=='https:'||!(parsed.hostname===domain||parsed.hostname.endsWith('.'+domain))){
+     json(res,400,{error:'PRODUCT_URL_MUST_MATCH_SELECTED_STORE'},origin);return;
+    }
+   }
+   const result=await cached('store-discovery-v2:'+storeId+':'+zip+':'+productURL,6*60000,
+    ()=>storeDiscovery.discoverStore({
+      id:storeId,zip,productURL
+    },{
+      dining:dining.discover,
+      retail:discoverPublicDeals,
+      product:productURL?couponOffers:null
+    }));
+   json(res,200,result,origin);return;
+  }
   if(isDiningEvaluation){
    if(!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json')){
     json(res,415,{error:'JSON_BODY_REQUIRED'},origin);return;
@@ -340,4 +374,4 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){json(res,503,{error:'DATA_SOURCES_UNAVAILABLE'},origin)}
 });
 if(require.main===module){server.listen(PORT,'0.0.0.0',()=>console.log('ScanSave API listening on '+PORT))}
-module.exports={server,normalizeSovrn,parseRetailerURL,couponOffers,STORE_DIRECTORY,normalizePublicDeals,comparison,dining,diningOffers};
+module.exports={server,normalizeSovrn,parseRetailerURL,couponOffers,STORE_DIRECTORY,normalizePublicDeals,comparison,dining,diningOffers,storeDiscovery};
