@@ -14,6 +14,13 @@ on:
       - 'scansave/store-discovery.js'
       - 'scansave/store-discovery.test.js'
       - 'scansave/brand-directory.json'
+      - 'scansave/accounts.js'
+      - 'scansave/account-routes.js'
+      - 'scansave/accounts.test.js'
+      - 'scansave/offer-rules.js'
+      - 'scansave/offer-rules.test.js'
+      - 'package.json'
+      - 'package-lock.json'
       - 'scansave/index.html'
       - 'scansave/frontend.test.js'
       - 'scansave/dining.test.js'
@@ -35,7 +42,7 @@ jobs:
       - name: Run ScanSave backend tests
         run: |
           set +e
-          node --test scansave/server.test.js scansave/compare.test.js scansave/dining.test.js scansave/dining-offers.test.js scansave/dining-api.test.js scansave/store-discovery.test.js scansave/frontend.test.js > scansave-test-output.txt 2>&1
+          node --test scansave/server.test.js scansave/compare.test.js scansave/dining.test.js scansave/dining-offers.test.js scansave/dining-api.test.js scansave/store-discovery.test.js scansave/frontend.test.js scansave/accounts.test.js scansave/offer-rules.test.js > scansave-test-output.txt 2>&1
           result=$?
           cat scansave-test-output.txt
           exit $result
