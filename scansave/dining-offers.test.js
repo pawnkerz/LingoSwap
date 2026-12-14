@@ -131,3 +131,15 @@ test('absolute expiration hour is checked when source provides a full timestamp'
  assert.equal(r.ranked_offers[0].eligibility,'ineligible');
  assert.ok(r.ranked_offers[0].failure_reasons.some(x=>x.includes('expired')));
 });
+
+test('valid UPC/EAN can match a user-entered item GTIN without guessing the restaurant',()=>{
+ const r=e.matchAndRank([],context({
+  barcode:'049000050103',barcode_format:'upc_a',
+  items:[{id:'bottle',name:'Bottled soft drink',gtin:'049000050103',quantity:1,unit_price:3}],
+  subtotal:3
+ }),new Date(TODAY));
+ assert.equal(r.order_context.barcode.context_type,'matched_user_entered_item');
+ assert.equal(r.order_context.barcode.is_identified,true);
+ assert.equal(r.order_context.barcode.item_id,'bottle');
+ assert.equal(r.definitely_redeemable_count,0);
+});
