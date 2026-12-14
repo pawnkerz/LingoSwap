@@ -94,6 +94,7 @@ details summary:after{content:"+";font-size:20px;color:#75a7eb}details[open] sum
 .field textarea{background:#071226;color:white;border:1px solid #345174;border-radius:11px;padding:12px;width:100%;font-size:15px}
 .field input:focus,.field select:focus{border-color:#649ef6}
 .inline-actions{display:flex;flex-wrap:wrap;gap:10px;margin:11px 0}.inline-actions button{min-height:44px}
+ .advanced-divider{height:1px;background:#29415e;margin:20px 0}
 .status-note{font-size:12px;color:#a9c3e5;line-height:1.6;margin:10px 0}
 .status-note.error{color:var(--red)}.status-note.success{color:var(--green)}
 .compare-list{display:grid;gap:8px}.compare-list div{display:flex;justify-content:space-between;gap:10px;padding:11px;border:1px solid #264060;border-radius:11px;font-size:12px}
@@ -143,7 +144,7 @@ details summary:after{content:"+";font-size:20px;color:#75a7eb}details[open] sum
  <section class="store-stage">
    <div id="storeLogo"></div><div class="eyebrow" id="storeCategory"></div>
    <h1 id="storeName"></h1><p class="subtitle">Let's check the best offers available for this brand.</p>
-   <button id="scanCoupons" class="primary" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/><path d="M2 12h20"/></svg>SCAN FOR COUPONS</button>
+   <button id="scanCoupons" class="primary" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/><path d="M2 12h20"/></svg><span id="scanButtonLabel">SCAN FOR COUPONS</span></button>
    <p class="under-cta">No account needed · No invented checkout barcodes</p>
  </section>
  <section id="scanProgress" class="scan-progress" hidden aria-live="polite"><div>Checking supported public coupon and offer sources…</div><div class="track"><i></i></div><small id="progressHint">Verifying source status and available redemption options</small></section>
@@ -164,6 +165,21 @@ details summary:after{content:"+";font-size:20px;color:#75a7eb}details[open] sum
   <div class="inline-actions"><button id="openCamera" class="secondary" type="button">▥ Scan product barcode</button><button id="compareProduct" class="secondary" type="button">Compare reported prices</button></div>
   <div id="compareOutput" class="status-note"></div>
   <p class="disclaimer">Reported prices are dated observations, not live checkout guarantees. Code 128 order/offer codes require a merchant's own mapping.</p>
+ <div id="diningAdvanced" hidden>
+  <div class="advanced-divider"></div>
+  <h3 style="margin:12px 0 8px;font-size:16px">Detailed restaurant offer matching</h3>
+  <p class="disclaimer">Optional: validate source-listed restaurant offers against an item, subtotal, channel, loyalty membership and a restaurant-issued order/offer barcode. Unknown restrictions stay unverified.</p>
+  <div class="field"><label for="orderItemName">Menu item or combo</label><input id="orderItemName" placeholder="e.g., chicken sandwich combo"></div>
+  <div class="form-grid">
+   <div class="field"><label for="orderSubtotal">Regular order subtotal before tax ($)</label><input id="orderSubtotal" type="number" min="0" step=".01" inputmode="decimal" placeholder="18.00"></div>
+   <div class="field"><label for="orderChannel">Order channel</label><select id="orderChannel"><option value="">Not specified</option><option value="in_store">In store</option><option value="drive_thru">Drive-through</option><option value="pickup">Pickup</option><option value="mobile_order">Mobile app</option><option value="delivery">Delivery</option></select></div>
+   <div class="field"><label for="orderMembership">Loyalty member?</label><select id="orderMembership"><option value="">Unknown</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+   <div class="field"><label for="orderStoreID">Store number (optional)</label><input id="orderStoreID" maxlength="70" placeholder="Restaurant branch"></div>
+  </div>
+  <div class="field"><label for="orderBarcode">Restaurant receipt / offer barcode (optional)</label><input id="orderBarcode" maxlength="140" placeholder="Enter Code 128 or UPC/EAN value"></div>
+  <div class="inline-actions"><button id="openFoodCamera" type="button" class="secondary">▥ Scan receipt / offer</button><button id="checkOrder" type="button" class="secondary">Check offer eligibility</button></div>
+  <div id="orderResults" class="status-note" role="status"></div>
+ </div>
  </div></details>
  <details id="receiptDetails"><summary>Record actual checkout savings</summary><div class="details-content">
   <p class="disclaimer">After a completed purchase, use the receipt to record savings. Discovered or unredeemed coupons are never added automatically.</p>
@@ -184,7 +200,7 @@ details summary:after{content:"+";font-size:20px;color:#75a7eb}details[open] sum
 </main>
 <footer class="screen-footer">ScanSave is an independent savings discovery service, not affiliated with the listed brands. Logos are used to identify known store websites. Offers, eligibility, prices and acceptance are controlled by retailers. <span id="legalCredits">Brand directory includes BSD-3-Clause data from the Name Suggestion Index.</span></footer>
 <div id="cameraOverlay" class="overlay" hidden role="dialog" aria-modal="true" aria-label="Product barcode scanner">
- <div class="camera"><div class="camera-header"><h2>Scan a product barcode</h2><button id="closeCamera" type="button">Close ✕</button></div>
+ <div class="camera"><div class="camera-header"><h2 id="cameraTitle">Scan a product barcode</h2><button id="closeCamera" type="button">Close ✕</button></div>
  <div class="camera-preview"><video id="cameraVideo" autoplay muted playsinline></video><div class="frame"><div class="laser"></div></div></div>
  <p id="cameraStatus" class="status-note">Align a UPC or EAN product barcode inside the frame.</p>
  </div>
@@ -195,7 +211,7 @@ const API='https://scansave-data-api.onrender.com';
 const CATEGORY=['All','Shopping','Grocery','Dining','Fast food','Restaurants','Coffee','Pharmacy','Electronics','Home','Apparel','Fuel','Travel','Beauty','Automotive','Pets'];
 const $=id=>document.getElementById(id);
 let brands=FEATURED_BRANDS.slice(),activeCategory='All',query='',visibleLimit=48,selected=null,searchSerial=0,lastOfferResponse=null;
-let currentView='home',cameraStream=null,cameraControls=null,frameHandle=0,detecting=false;
+let currentView='home',cameraStream=null,cameraControls=null,frameHandle=0,detecting=false,cameraPurpose='product';
 const HISTORY_KEY='ss-purchases-v1';
 const fmtMoney=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n||0);
 function initials(name){return (String(name||'').match(/[A-Za-z0-9]+/g)||['?']).slice(0,2).map(x=>x.charAt(0)).join('').toUpperCase().slice(0,2)}
@@ -258,7 +274,11 @@ function chooseStore(store){
  selected=store;lastOfferResponse=null;searchSerial++;
  $('storeName').textContent=store.name;$('storeCategory').textContent=store.category;
  $('storeLogo').replaceChildren(logoNode(store,true));
- $('scanCoupons').disabled=false;$('scanCoupons').textContent='SCAN FOR COUPONS';
+ $('diningAdvanced').hidden=!store.dining_id;
+ $('orderResults').replaceChildren();
+ $('orderItemName').value='';$('orderSubtotal').value='';$('orderBarcode').value='';
+ $('orderStoreID').value='';$('orderChannel').value='';$('orderMembership').value='';
+ $('scanCoupons').disabled=false;$('scanButtonLabel').textContent='SCAN FOR COUPONS';
  $('scanProgress').hidden=true;$('offersContainer').hidden=true;
  $('advancedDetails').open=false;$('receiptDetails').open=false;$('sourceDetails').open=false;
  $('productURL').value='';$('productBarcode').value='';$('compareOutput').textContent='';
@@ -382,9 +402,9 @@ function renderOffers(data){
 async function scanStore(){
  if(!selected)return;
  const token=++searchSerial,button=$('scanCoupons');
- button.disabled=true;button.textContent='SCANNING SOURCES…';$('scanProgress').hidden=false;$('offersContainer').hidden=true;
+ button.disabled=true;$('scanButtonLabel').textContent='SCANNING SOURCES…';$('scanProgress').hidden=false;$('offersContainer').hidden=true;
  const zip=$('storeZip').value.trim();
- if(zip&&!/^\d{5}$/.test(zip)){button.disabled=false;button.textContent='SCAN FOR COUPONS';$('scanProgress').hidden=true;window.alert('Enter a five-digit ZIP code or leave it blank.');return}
+ if(zip&&!/^\d{5}$/.test(zip)){button.disabled=false;$('scanButtonLabel').textContent='SCAN FOR COUPONS';$('scanProgress').hidden=true;window.alert('Enter a five-digit ZIP code or leave it blank.');return}
  const params=new URLSearchParams({store_id:selected.id});
  if(zip)params.set('zip',zip);
  const productURL=$('productURL').value.trim();if(productURL)params.set('product_url',productURL);
@@ -407,7 +427,7 @@ async function scanStore(){
    if(a)$('bestOffer').firstChild.appendChild(a);
   }
   $('diagnostics').textContent=String(error.message||error);
- }finally{clearTimeout(timeout);if(token===searchSerial){button.disabled=false;button.textContent='SCAN FOR COUPONS';$('scanProgress').hidden=true}}
+ }finally{clearTimeout(timeout);if(token===searchSerial){button.disabled=false;$('scanButtonLabel').textContent='SCAN FOR COUPONS';$('scanProgress').hidden=true}}
 }
 function parseMoney(input){
  const v=String(input||'').trim();
@@ -511,9 +531,19 @@ function stopCamera(){
  const v=$('cameraVideo');try{v.pause();v.srcObject=null}catch{}
  $('cameraOverlay').hidden=true;
 }
-function cameraResult(text){
- if(!/^\d{8,14}$/.test(String(text||'')))return;
- $('productBarcode').value=text;stopCamera();$('compareOutput').textContent='Barcode captured. Choose Compare reported prices to check available source observations.';
+function cameraResult(text,format){
+ const value=String(text||'').trim();
+ if(cameraPurpose==='food'){
+  if(!value||value.length>140)return;
+  const allowed=['code_128','ean_8','ean_13','upc_a','upc_e'];
+  if(!allowed.includes(String(format||'').toLowerCase()))return;
+  $('orderBarcode').value=value;stopCamera();
+  $('orderResults').textContent='Barcode captured. This merchant-specific code has not been decoded or confirmed redeemable.';
+  return;
+ }
+ if(!/^\d{8,14}$/.test(value))return;
+ $('productBarcode').value=value;stopCamera();
+ $('compareOutput').textContent='Barcode captured. Choose Compare reported prices to check available source observations.';
 }
 async function loadZXing(){
  if(window.ZXingBrowser)return window.ZXingBrowser;
@@ -524,9 +554,11 @@ async function loadZXing(){
   script.onerror=()=>reject(Error('Library unavailable'));document.head.appendChild(script);
  });
 }
-async function startCamera(){
+async function startCamera(purpose){
+ cameraPurpose=purpose==='food'?'food':'product';
+ $('cameraTitle').textContent=cameraPurpose==='food'?'Scan a restaurant linear barcode':'Scan a product barcode';
  $('cameraOverlay').hidden=false;
- $('cameraStatus').textContent='Align a UPC/EAN barcode inside the frame. Camera permission may be required.';
+ $('cameraStatus').textContent=cameraPurpose==='food'?'Align the merchant-issued UPC, EAN or Code 128 barcode. No QR scanning.':'Align a UPC/EAN barcode inside the frame. Camera permission may be required.';
  const video=$('cameraVideo');
  try{
   if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera permission unavailable on this device.');
@@ -539,17 +571,29 @@ async function startCamera(){
     if(!detecting)return;
     try{
      const result=await detected.detect(video);
-     const hit=result.find(x=>/^\d{8,14}$/.test(x.rawValue||''));
-     if(hit){cameraResult(hit.rawValue);return}
+     const hit=result.find(x=>cameraPurpose==='food'?
+       ['code_128','ean_8','ean_13','upc_a','upc_e'].includes(x.format):
+       /^\d{8,14}$/.test(x.rawValue||''));
+     if(hit){cameraResult(hit.rawValue,hit.format);return}
     }catch{}
     if(detecting)frameHandle=requestAnimationFrame(scan);
    }
    frameHandle=requestAnimationFrame(scan);return;
   }
   const zx=await loadZXing();if(!detecting)return;
-  const reader=new zx.BrowserMultiFormatReader();
+  const reader=cameraPurpose==='food'&&zx.BrowserMultiFormatOneDReader?
+    new zx.BrowserMultiFormatOneDReader():new zx.BrowserMultiFormatReader();
   cameraControls=await reader.decodeFromConstraints({audio:false,video:{facingMode:'environment'}},video,result=>{
-   if(result&&detecting)cameraResult(result.getText());
+   if(!result||!detecting)return;
+   let format='';
+   try{
+    const n=result.getBarcodeFormat();
+    format=typeof n==='number'&&zx.BarcodeFormat?
+     String(Object.keys(zx.BarcodeFormat).find(k=>zx.BarcodeFormat[k]===n)||'').toLowerCase():
+     String(n||'').toLowerCase();
+   }catch{}
+   if(cameraPurpose==='food'&&!['code_128','ean_8','ean_13','upc_a','upc_e'].includes(format))return;
+   cameraResult(result.getText(),format);
   });
  }catch{
   $('cameraStatus').textContent='Camera scanning is unavailable or permission was denied. Close this window and enter the printed barcode manually.';
@@ -564,9 +608,53 @@ $('loadMore').onclick=()=>{visibleLimit+=48;renderDirectory()};
 $('scanCoupons').onclick=scanStore;
 $('saveReceipt').onclick=recordReceipt;
 $('compareProduct').onclick=compareBarcode;
-$('openCamera').onclick=startCamera;$('closeCamera').onclick=stopCamera;
+$('openCamera').onclick=()=>startCamera('product');
+$('openFoodCamera').onclick=()=>startCamera('food');
+$('closeCamera').onclick=stopCamera;
 $('cameraOverlay').onclick=ev=>{if(ev.target===$('cameraOverlay'))stopCamera()};
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape')stopCamera()});
+
+async function checkDiningOrder(){
+ if(!selected?.dining_id)return;
+ const el=$('orderResults');el.className='status-note';el.textContent='Checking source rules against this order…';
+ const subtotal=$('orderSubtotal').value.trim(),zip=$('storeZip').value.trim();
+ if(subtotal&&parseMoney(subtotal)===null){el.textContent='Enter a valid subtotal before tax.';return}
+ const item=$('orderItemName').value.trim().slice(0,130),barcode=$('orderBarcode').value.trim().slice(0,140);
+ const qtyPrice=subtotal&&parseMoney(subtotal)!==null?Number(subtotal):null;
+ const local=new Date();
+ const dt=new Date(local.getTime()-local.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ const body={restaurant_id:selected.dining_id,menu:item,zip:zip,store_id:$('orderStoreID').value.trim().slice(0,70),
+  channel:$('orderChannel').value,membership:$('orderMembership').value==='yes'?true:$('orderMembership').value==='no'?false:null,
+  subtotal:qtyPrice,items:item?[{id:'typed-item',name:item,quantity:1,unit_price:qtyPrice}]:[],
+  barcode:barcode,barcode_format:/^\d{8}$|^\d{12,14}$/.test(barcode)?'':'code_128',
+  local_datetime:dt,order_at_iso:local.toISOString()};
+ if(zip&&!/^\d{5}$/.test(zip)){el.textContent='ZIP must have five digits or be blank.';return}
+ const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),18000);
+ try{
+  const response=await fetch(API+'/api/dining/evaluate',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify(body),signal:ctl.signal});
+  if(!response.ok)throw Error('Restaurant matcher unavailable');
+  const data=await response.json(),evaluation=data.eligibility;
+  if(!evaluation)throw Error('No evaluation returned');
+  el.replaceChildren();
+  el.appendChild(e('strong','','Checkout verification: not connected'));
+  if(evaluation.order_context?.barcode?.message)el.appendChild(e('p','',evaluation.order_context.barcode.message));
+  if(evaluation.best_combination){
+   const b=evaluation.best_combination;
+   el.appendChild(e('p','','Matches published rules: '+b.titles.join(' + ')+' · estimated savings '+fmtMoney(b.estimated_savings_cents/100)+' · estimated pre-tax total '+fmtMoney(b.final_estimated_subtotal_cents/100)+'. Verify at restaurant checkout.'));
+  }else el.appendChild(e('p','','No offer had enough complete source, location, item and checkout conditions for a reliable price estimate.'));
+  const rows=(evaluation.ranked_offers||[]).slice(0,8);
+  for(const row of rows){
+   const p=e('p','',row.title+' — '+row.eligibility.replaceAll('_',' ')+
+    (row.failure_reasons?.length?' · '+row.failure_reasons.join('; '):'')+
+    (row.unknown_requirements?.length?' · Missing: '+row.unknown_requirements.slice(0,3).join(', '):''));
+   el.appendChild(p);
+  }
+ }catch{el.className='status-note error';el.textContent='Could not complete the restaurant rule check. Use the official restaurant app or checkout to confirm offers.'}
+ finally{clearTimeout(timeout)}
+}
+$('checkOrder').onclick=checkDiningOrder;
+
 $('exportHistory').onclick=downloadHistory;
 $('importHistoryFile').onchange=async ev=>{await restoreHistory(ev.target.files?.[0]);ev.target.value=''};
 categories();renderDirectory();
