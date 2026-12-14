@@ -282,7 +282,15 @@ const server=http.createServer(async(req,res)=>{
  const t=Date.now();let record=requestLog.get(ip)||{t,used:0};if(t-record.t>60000)record={t,used:0};record.used++;requestLog.set(ip,record);
  if(record.used>20){json(res,429,{error:'RATE_LIMITED'},origin);return}
  if(requestLog.size>10000)requestLog.clear();
-
+ // Product, dining and offer lookups require an authenticated account. Only the
+ // directory and health endpoints remain publicly readable.
+ const protectedSearch=new Set(['/api/lookup','/api/offers','/api/compare','/api/retailer-page',
+  '/api/dining/search','/api/dining/evaluate']);
+ if(protectedSearch.has(host.pathname)){
+  if(!(await account.init())){json(res,503,{error:'ACCOUNT_SERVICE_UNAVAILABLE'},origin);return}
+  const signedIn=await account.session(account.bearer(req.headers.authorization));
+  if(!signedIn){json(res,401,{error:'SIGN_IN_REQUIRED'},origin);return}
+ }
  try{
   if(host.pathname==='/api/brands'){
    const q=text(host.searchParams.get('q')||'',80),category=text(host.searchParams.get('category')||'All',45);
