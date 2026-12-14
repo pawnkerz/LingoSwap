@@ -121,12 +121,25 @@ details summary:after{content:"+";font-size:20px;color:#75a7eb}details[open] sum
 @media(max-width:940px){.brand-grid{grid-template-columns:repeat(4,1fr)}}
 @media(max-width:620px){.header-inner{padding:10px 15px;min-height:68px}.brand{font-size:21px}.mark{height:37px;width:37px}.top-nav button{padding:9px 10px;font-size:12px}main{padding:0 15px}.hero{padding-top:45px}.hero h1{font-size:clamp(36px,10vw,54px)}.hero p{font-size:14px}.searchbar{min-height:58px;margin-top:24px}.brand-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.brand-card{min-height:144px;padding:13px 6px;border-radius:17px}.logo{height:57px;width:57px}.logo img{width:40px;height:40px}.section-heading h2{font-size:20px}.store-stage{border-radius:23px;padding:29px 18px}.store-stage .logo.large{height:80px;width:80px}.primary{min-height:64px;font-size:16px}.panel{padding:17px;border-radius:19px}.form-grid,.source-links{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stats>div{padding:15px}.stats strong{font-size:19px}.results-header{align-items:flex-start;flex-direction:column}.best-card{padding:18px}.savings-view{padding-top:29px}}
 @media(prefers-reduced-motion:reduce){.laser,.track i{animation:none}.brand-card,.primary{transition:none}}
+
+.account-view{max-width:700px;margin:0 auto}
+.auth-card{background:linear-gradient(150deg,#122343,#0a152b);border:1px solid #32517a;border-radius:26px;padding:30px;margin-bottom:20px;box-shadow:0 18px 55px #0006}
+.auth-card h1{font-size:clamp(28px,5vw,45px);letter-spacing:-.05em;margin:10px 0}
+.auth-switch{display:flex;gap:8px;background:#081327;border:1px solid #283f5d;border-radius:13px;padding:5px;margin:20px 0}
+.auth-switch button{flex:1;border:0;border-radius:9px;padding:11px;background:none;color:#a2bbdd;font-weight:800}
+.auth-switch button.active{background:#1d4676;color:white}
+.auth-card form .primary{margin:20px auto 0}
+.profile-greeting{font-size:20px;font-weight:850;margin-top:20px}
+#accountProfile .panel{margin:18px 0}
+#paperCouponDetails{margin-top:17px}
+@media(max-width:620px){.auth-card{padding:18px;border-radius:20px}.top-nav{gap:2px}.top-nav button{padding:9px 8px}}
+
 </style>
 </head>
 <body>
 <header class="topbar"><div class="header-inner">
 <button class="brand" id="brandHome" type="button" aria-label="ScanSave home"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3 5v14M7 5v14M10 5v14M14 5v14M18 5v14M21 5v14" stroke="white" stroke-width="1.65" stroke-linecap="round"/><path d="M3 12h18" stroke="#b8daff" stroke-width="1.1"/></svg></span><span>Scan<span class="save">Save</span></span></button>
-<nav class="top-nav" aria-label="Main"><button id="navStores" type="button" class="active">Stores</button><button id="navSavings" type="button">My savings</button></nav>
+<nav class="top-nav" aria-label="Main"><button id="navStores" type="button" class="active">Stores</button><button id="navSavings" type="button">My savings</button><button id="navProfile" type="button">Account</button></nav>
 </div></header>
 <main>
 <section id="homeView">
@@ -181,6 +194,28 @@ details summary:after{content:"+";font-size:20px;color:#75a7eb}details[open] sum
   <div id="orderResults" class="status-note" role="status"></div>
  </div>
  </div></details>
+ 
+<details id="paperCouponDetails"><summary>Add a paper or mailed coupon</summary><div class="details-content">
+ <p class="disclaimer">Enter the code printed on your own coupon or scan its original UPC/EAN/Code 128 barcode. ScanSave stores it privately but cannot guarantee merchant acceptance. It will never manufacture a checkout barcode.</p>
+ <form id="paperForm">
+  <div class="field"><label for="paperTitle">Coupon title</label><input id="paperTitle" maxlength="160" required placeholder="e.g., $3 off $20 purchase"></div>
+  <div class="form-grid">
+   <div class="field"><label for="paperCode">Printed coupon code (optional)</label><input id="paperCode" maxlength="140" placeholder="Enter the exact printed code"></div>
+   <div class="field"><label for="paperBarcode">Printed 1D barcode (optional)</label><input id="paperBarcode" maxlength="140" placeholder="UPC, EAN, Code 128"></div>
+   <div class="field"><label for="paperFormat">Barcode format</label><select id="paperFormat"><option value="">Choose if scanned</option><option value="upc_a">UPC-A</option><option value="ean_8">EAN-8</option><option value="ean_13">EAN-13</option><option value="code_128">Code 128</option></select></div>
+   <div class="field"><label for="paperExpiry">Expiration</label><input id="paperExpiry" type="date"></div>
+   <div class="field"><label for="paperDiscountType">Discount type</label><select id="paperDiscountType"><option value="unknown">Not established</option><option value="fixed">Fixed dollar discount</option><option value="percent">Percent discount</option></select></div>
+   <div class="field"><label for="paperDiscountValue">Discount ($ or %)</label><input id="paperDiscountValue" inputmode="decimal" type="number" min="0" step=".01"></div>
+   <div class="field"><label for="paperMinSpend">Minimum spend ($, optional)</label><input id="paperMinSpend" inputmode="decimal" type="number" min="0" step=".01"></div>
+   <div class="field"><label for="paperChannel">Redemption channel</label><select id="paperChannel"><option value="unknown">Not established</option><option value="in_store">In store</option><option value="online">Online</option><option value="pickup">Pickup</option><option value="delivery">Delivery</option><option value="any">Any (coupon states this)</option></select></div>
+  </div>
+  <div class="field"><label for="paperTerms">Printed terms, exclusions and limitations</label><textarea id="paperTerms" rows="3" maxlength="1000" placeholder="Copy the coupon's restrictions, participation and stacking terms"></textarea></div>
+  <div class="inline-actions"><button id="scanPaper" type="button" class="secondary">▥ Scan printed barcode</button><button id="paperSubmit" type="submit" class="secondary">Save this coupon</button></div>
+  <div id="paperStatus" class="status-note" role="status"></div>
+ </form>
+ <div id="myPaperCoupons" class="coupon-list"></div>
+</div></details>
+
  <details id="receiptDetails"><summary>Record actual checkout savings</summary><div class="details-content">
   <p class="disclaimer">After a completed purchase, use the receipt to record savings. Discovered or unredeemed coupons are never added automatically.</p>
   <div class="form-grid"><div class="field"><label for="regularAmount">Regular subtotal before tax ($)</label><input id="regularAmount" type="number" min="0" step=".01" inputmode="decimal" placeholder="40.00"></div>
@@ -189,6 +224,53 @@ details summary:after{content:"+";font-size:20px;color:#75a7eb}details[open] sum
   <div class="inline-actions"><button id="saveReceipt" class="secondary" type="button">Save actual savings</button></div><div id="receiptStatus" class="status-note" role="status"></div>
  </div></details>
 </section>
+
+<section id="accountView" class="account-view" hidden>
+ <button id="accountBack" class="go-back" type="button">← Stores</button>
+ <div class="auth-card">
+  <div class="eyebrow">Private & secure</div><h1 id="accountHeading">Your ScanSave account.</h1>
+  <p class="savings-subtitle" id="accountSubtitle">Create an account to save your address, coupons and purchase history securely. Your full address is never placed in coupon links.</p>
+  <div id="accountConnection" class="status-note"></div>
+  <section id="authEntry">
+   <div class="auth-switch"><button id="modeSignUp" type="button" class="active">Create account</button><button id="modeSignIn" type="button">Sign in</button></div>
+   <form id="authForm" autocomplete="on">
+    <div id="signupFields">
+     <div class="form-grid"><div class="field"><label for="authFirst">First name</label><input id="authFirst" autocomplete="given-name" maxlength="75" required></div><div class="field"><label for="authLast">Last name</label><input id="authLast" autocomplete="family-name" maxlength="75" required></div></div>
+    </div>
+    <div class="field"><label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" maxlength="255" required></div>
+    <div class="field"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required><small id="passwordHint" class="disclaimer">At least 12 characters, including letters and numbers.</small></div>
+    <div id="signupAddress">
+     <div class="field"><label for="authStreet">Street address</label><input id="authStreet" autocomplete="street-address" maxlength="110" placeholder="Street number and name" required></div>
+     <div class="field"><label for="authUnit">Apartment / unit (optional)</label><input id="authUnit" autocomplete="address-line2" maxlength="90"></div>
+     <div class="form-grid"><div class="field"><label for="authCity">City</label><input id="authCity" autocomplete="address-level2" maxlength="80" required></div><div class="field"><label for="authState">State</label><input id="authState" autocomplete="address-level1" maxlength="2" placeholder="WA" required></div></div>
+     <div class="field"><label for="authPostal">ZIP code</label><input id="authPostal" inputmode="numeric" autocomplete="postal-code" maxlength="10" required></div>
+     <p class="disclaimer">Your address is used for region and ZIP-based deal searches. Precise nearby-store eligibility and local tax quotes require additional verified providers.</p>
+    </div>
+    <button id="authSubmit" class="primary" type="submit">CREATE ACCOUNT</button>
+    <div id="authMessage" class="status-note" role="status" aria-live="polite"></div>
+   </form>
+  </section>
+  <section id="accountProfile" hidden>
+   <div class="profile-greeting" id="profileGreeting">Account</div>
+   <p id="profileEmail" class="disclaimer"></p>
+   <form id="profileForm">
+    <div class="form-grid"><div class="field"><label for="profileFirst">First name</label><input id="profileFirst" maxlength="75" required></div><div class="field"><label for="profileLast">Last name</label><input id="profileLast" maxlength="75" required></div></div>
+    <div class="field"><label for="profileStreet">Street address</label><input id="profileStreet" maxlength="110" required></div>
+    <div class="field"><label for="profileUnit">Apartment / unit</label><input id="profileUnit" maxlength="90"></div>
+    <div class="form-grid"><div class="field"><label for="profileCity">City</label><input id="profileCity" maxlength="80" required></div><div class="field"><label for="profileState">State</label><input id="profileState" maxlength="2" required></div></div>
+    <div class="field"><label for="profileZip">ZIP code</label><input id="profileZip" inputmode="numeric" maxlength="10" required></div>
+    <div class="inline-actions"><button type="submit" class="secondary">Save profile & address</button><button id="signOut" type="button" class="secondary">Sign out</button></div>
+    <div id="profileMessage" class="status-note" role="status"></div>
+    <p class="disclaimer">Saved address remains private in your account database. ScanSave uses your ZIP and state for region-aware source filters; full street addresses are never sent to coupon providers.</p>
+   </form>
+   <div id="importOldHistory" class="panel" hidden>
+    <h2>Restore earlier shopping history</h2><p class="disclaimer">This browser contains savings from the previous version. Import the completed-purchase records into your account once, or leave them untouched.</p>
+    <button id="migrateOldHistory" type="button" class="secondary">Import my existing browser history</button><p id="migrationStatus" class="status-note"></p>
+   </div>
+  </section>
+ </div>
+</section>
+
 <section id="savingsView" class="savings-view" hidden>
  <div class="eyebrow">The money you've kept</div><h1>Your savings.</h1><p class="savings-subtitle">Only completed purchases that you confirm are recorded here. Potential discounts are never counted as money saved.</p>
  <div class="savings-hero"><div class="label">Lifetime savings</div><div id="lifetimeSaved" class="number">$0.00</div><div class="disclaimer" id="lifetimeSessions">0 completed purchases</div></div>
