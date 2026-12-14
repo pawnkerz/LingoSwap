@@ -88,8 +88,12 @@ function normalizeOffer(raw,restaurantId){
   title:toText(raw.title,160),description:toText(raw.conditions||raw.description,400),
   source_type:source,source_url:toText(raw.source_url,900),observed_at:offeredAt,
   offer_type:raw.kind||'unknown',verification_status:raw.verification||'unverified',
-  code:toText(raw.code,80)||null,code_is_restaurant_issued:raw.code_is_restaurant_issued===true,
-  barcode_presentation:raw.barcode_presentation&&raw.barcode_presentation.issued_by_restaurant===true?
+  code:toText(raw.code,80)||null,
+  code_is_restaurant_issued:raw.code_is_restaurant_issued===true&&source==='authorized_restaurant_api'&&verifiedRules,
+  // Only authorized restaurant integrations may confirm an existing offer barcode.
+  // A third-party coupon listing cannot claim the barcode is restaurant issued.
+  barcode_presentation:raw.barcode_presentation&&raw.barcode_presentation.issued_by_restaurant===true&&
+   source==='authorized_restaurant_api'&&verifiedRules?
    {format:toText(raw.barcode_presentation.format,20),value:toText(raw.barcode_presentation.value,100),issued_by_restaurant:true}:null,
   automatic_discount:raw.automatic_discount===true&&source==='authorized_restaurant_api'&&verifiedRules,
   rules_complete:verifiedRules,
@@ -228,6 +232,9 @@ const POLICIES={
  wendys:{max_offers_per_order:2,source:'https://www.wendys.com/rewards',description:'Wendy’s permits one reward plus one offer per order; category and account eligibility must be proven.'}
 };
 function pairAllowed(a,b,ctx){
+ // Without an explicit sequential-discount rule, combining percentage or bundle
+ // effects can overstate savings even when the restaurant allows both offers.
+ if(a.discount?.type!=='fixed'||b.discount?.type!=='fixed')return false;
  if(ctx.restaurant_id==='mcdonalds')return false;
  if(ctx.restaurant_id==='wendys'){
   const types=[a.offer_type,b.offer_type].sort().join('/');
