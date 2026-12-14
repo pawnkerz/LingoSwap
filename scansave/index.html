@@ -684,12 +684,13 @@ async function restoreHistory(file){
  }catch{$('savingsStatus').textContent='Could not import this backup securely.'}
 }
 async function compareBarcode(){
+ if(!currentProfile){openAccount(true);return}
  const input=$('productBarcode').value.trim(),status=$('compareOutput');
  if(!/^\d{8,14}$/.test(input)){status.className='status-note error';status.textContent='Enter a UPC/EAN/GTIN barcode with 8–14 digits.';return}
  status.className='status-note';status.textContent='Checking available dated price records…';
  try{
   const c=new AbortController(),tid=setTimeout(()=>c.abort(),15000);
-  let r;try{r=await fetch(API+'/api/compare?code='+encodeURIComponent(input)+'&stores=all',{signal:c.signal})}finally{clearTimeout(tid)}
+  let r;try{r=await fetch(API+'/api/compare?code='+encodeURIComponent(input)+'&stores=all',{signal:c.signal,headers:authHeaders()})}finally{clearTimeout(tid)}
   if(!r.ok)throw Error('price source unavailable');
   const data=await r.json();status.replaceChildren();
   const product=e('strong','',data.product?.title||'Product barcode '+input);status.appendChild(product);
@@ -742,6 +743,7 @@ async function loadZXing(){
  });
 }
 async function startCamera(purpose){
+ if(!currentProfile){openAccount(true);return}
  cameraPurpose=purpose==='food'?'food':purpose==='paper'?'paper':'product';
  $('cameraTitle').textContent=cameraPurpose==='paper'?'Scan the original paper coupon':cameraPurpose==='food'?'Scan a restaurant linear barcode':'Scan a product barcode';
  $('cameraOverlay').hidden=false;
@@ -991,6 +993,7 @@ $('cameraOverlay').onclick=ev=>{if(ev.target===$('cameraOverlay'))stopCamera()};
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape')stopCamera()});
 
 async function checkDiningOrder(){
+ if(!currentProfile){openAccount(true);return}
  if(!selected?.dining_id)return;
  const el=$('orderResults');el.className='status-note';el.textContent='Checking source rules against this order…';
  const subtotal=$('orderSubtotal').value.trim(),zip=$('storeZip').value.trim();
@@ -1007,7 +1010,7 @@ async function checkDiningOrder(){
  if(zip&&!/^\d{5}$/.test(zip)){el.textContent='ZIP must have five digits or be blank.';return}
  const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),18000);
  try{
-  const response=await fetch(API+'/api/dining/evaluate',{method:'POST',headers:{'Content-Type':'application/json'},
+  const response=await fetch(API+'/api/dining/evaluate',{method:'POST',headers:{...authHeaders(),'Content-Type':'application/json'},
    body:JSON.stringify(body),signal:ctl.signal});
   if(!response.ok)throw Error('Restaurant matcher unavailable');
   const data=await response.json(),evaluation=data.eligibility;
