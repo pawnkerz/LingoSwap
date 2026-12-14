@@ -308,7 +308,7 @@ function logoNode(store,large){
  const el=document.createElement('div');el.className='logo'+(large?' large':'');
  const letters=document.createElement('span');letters.textContent=initials(store.name);el.appendChild(letters);
  if(store.domain&&/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(store.domain)){
-  const img=document.createElement('img');img.loading='lazy';img.alt='';img.referrerPolicy='no-referrer';
+  const img=document.createElement('img');img.loading='lazy';img.alt=store.name+' website icon';img.referrerPolicy='no-referrer';
   img.src='https://www.google.com/s2/favicons?domain='+encodeURIComponent(store.domain)+'&sz=128';
   img.onerror=()=>img.remove();
   img.onload=()=>{if(img.naturalWidth<20)img.remove();else letters.hidden=true};
@@ -369,6 +369,10 @@ function chooseStore(store){
  selected=store;lastOfferResponse=null;searchSerial++;
  $('storeName').textContent=store.name;$('storeCategory').textContent=store.category;
  $('storeLogo').replaceChildren(logoNode(store,true));
+ if(currentProfile?.address){
+  $('storeCategory').textContent=store.category+' · Near '+currentProfile.address.city+', '+currentProfile.address.state+
+   ' (ZIP-based, branch not verified)';
+ }
  $('diningAdvanced').hidden=!store.dining_id;
  $('orderResults').replaceChildren();
  $('orderItemName').value='';$('orderSubtotal').value='';$('orderBarcode').value='';
@@ -447,11 +451,11 @@ function renderBest(data){
    box.appendChild(e('p','',fmtMoney(best.potential_online_savings)+' potential online savings on the provider-listed item, not confirmed at checkout.'));
   }
   const action=linkNode(best.source_url,best.code?'Check code at retailer ↗':'View offer source ↗','action-link');if(action)box.appendChild(action);
-  box.appendChild(e('p','','No authorized checkout barcode was supplied. ScanSave will not generate a coupon barcode.'));
+  box.appendChild(e('p','','No checkout barcode available. This code or source link must be accepted by the merchant; no automatic redemption is claimed.'));
   root.appendChild(box);return;
  }
  const box=noticeBest('No checkout-ready coupon confirmed',
-   'We could not verify a coupon that is ready to scan or redeem for this store. Personalized app deals, store-specific offers and promotions may still exist.');
+   'No checkout barcode available. We could not verify a currently redeemable coupon for your account, cart and location. The merchant may have app-only or local promotions.');
  const official=(data.source_links||[]).find(x=>x.kind==='official');
  const officialLink=official&&linkNode(official.url,'Check the official store offers ↗','action-link');
  if(officialLink)box.appendChild(officialLink);
@@ -490,7 +494,22 @@ function renderOffers(data){
   links.appendChild(grid);
  }
  const diagnostics=$('diagnostics');diagnostics.replaceChildren();
- diagnostics.appendChild(e('p','disclaimer','Connected sources searched: '+JSON.stringify(data.sources||{})+'. Offers checked: '+items.length+'. Confirmed checkout-ready barcodes: '+(data.store_specific_barcode_available?'available':'none')+'.'));
+ const checked=Array.isArray(data.source_adapters)?data.source_adapters:[];
+ diagnostics.appendChild(e('p','disclaimer','Coupon records found: '+items.length+' · Checkout-verified offer count: '+(data.verified_usable_count||0)+' · Authorized checkout barcode: '+(data.store_specific_barcode_available?'available':'not connected')));
+ if(data.location_context){
+  const loc=data.location_context;
+  diagnostics.appendChild(e('p','disclaimer','Locality: '+(loc.city||'')+', '+(loc.state||'')+' '+(loc.postal_code||'')+
+   ' · '+(loc.source==='saved_profile'?'saved profile postal area':'optional ZIP override')+
+   ' · Branch eligibility: '+(loc.branch_verified?'verified':'not verified')+
+   ' · Tax rate: '+(loc.tax_rate_verified?'verified':'not connected')));
+ }
+ for(const row of checked){
+  const node=e('div','coupon-row');
+  node.appendChild(e('strong','',row.id.replaceAll('_',' ')+' — '+row.status.replaceAll('_',' ')));
+  node.appendChild(e('p','',row.reason||'No additional source explanation'));
+  node.appendChild(e('p','',row.checked_at?'Checked '+new Date(row.checked_at).toLocaleString()+' · '+(row.result_count||0)+' result(s)':'Not searched'));
+  diagnostics.appendChild(node);
+ }
  diagnostics.appendChild(e('p','disclaimer',data.warning||'Confirm eligibility at the merchant checkout.'));
  diagnostics.appendChild(e('p','disclaimer','The directory lists brands and official links, but most entries have no connected live offer feed. Searches of third-party sites are available as outbound links and are not claimed to have been automatically checked.'));
 }
@@ -632,6 +651,13 @@ function stopCamera(){
 }
 function cameraResult(text,format){
  const value=String(text||'').trim();
+ if(cameraPurpose==='paper'){
+  const allowed=['code_128','ean_8','ean_13','upc_a','upc_e'];
+  if(!value||!allowed.includes(String(format||'').toLowerCase()))return;
+  $('paperBarcode').value=value;$('paperFormat').value=String(format).toLowerCase();stopCamera();
+  $('paperStatus').textContent='Original 1D coupon barcode captured. ScanSave will store the exact value, not manufacture a new coupon.';
+  return;
+ }
  if(cameraPurpose==='food'){
   if(!value||value.length>140)return;
   const allowed=['code_128','ean_8','ean_13','upc_a','upc_e'];
@@ -654,10 +680,12 @@ async function loadZXing(){
  });
 }
 async function startCamera(purpose){
- cameraPurpose=purpose==='food'?'food':'product';
- $('cameraTitle').textContent=cameraPurpose==='food'?'Scan a restaurant linear barcode':'Scan a product barcode';
+ cameraPurpose=purpose==='food'?'food':purpose==='paper'?'paper':'product';
+ $('cameraTitle').textContent=cameraPurpose==='paper'?'Scan the original paper coupon':cameraPurpose==='food'?'Scan a restaurant linear barcode':'Scan a product barcode';
  $('cameraOverlay').hidden=false;
- $('cameraStatus').textContent=cameraPurpose==='food'?'Align the merchant-issued UPC, EAN or Code 128 barcode. No QR scanning.':'Align a UPC/EAN barcode inside the frame. Camera permission may be required.';
+ $('cameraStatus').textContent=cameraPurpose==='paper'?'Scan the printed coupon UPC, EAN or Code 128 barcode. It remains unverified.':
+  cameraPurpose==='food'?'Align the merchant-issued UPC, EAN or Code 128 barcode. No QR scanning.':
+  'Align a UPC/EAN barcode inside the frame. Camera permission may be required.';
  const video=$('cameraVideo');
  try{
   if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera permission unavailable on this device.');
@@ -670,7 +698,7 @@ async function startCamera(purpose){
     if(!detecting)return;
     try{
      const result=await detected.detect(video);
-     const hit=result.find(x=>cameraPurpose==='food'?
+     const hit=result.find(x=>cameraPurpose==='food'||cameraPurpose==='paper'?
        ['code_128','ean_8','ean_13','upc_a','upc_e'].includes(x.format):
        /^\d{8,14}$/.test(x.rawValue||''));
      if(hit){cameraResult(hit.rawValue,hit.format);return}
@@ -680,7 +708,7 @@ async function startCamera(purpose){
    frameHandle=requestAnimationFrame(scan);return;
   }
   const zx=await loadZXing();if(!detecting)return;
-  const reader=cameraPurpose==='food'&&zx.BrowserMultiFormatOneDReader?
+  const reader=(cameraPurpose==='food'||cameraPurpose==='paper')&&zx.BrowserMultiFormatOneDReader?
     new zx.BrowserMultiFormatOneDReader():new zx.BrowserMultiFormatReader();
   cameraControls=await reader.decodeFromConstraints({audio:false,video:{facingMode:'environment'}},video,result=>{
    if(!result||!detecting)return;
@@ -691,7 +719,7 @@ async function startCamera(purpose){
      String(Object.keys(zx.BarcodeFormat).find(k=>zx.BarcodeFormat[k]===n)||'').toLowerCase():
      String(n||'').toLowerCase();
    }catch{}
-   if(cameraPurpose==='food'&&!['code_128','ean_8','ean_13','upc_a','upc_e'].includes(format))return;
+   if((cameraPurpose==='food'||cameraPurpose==='paper')&&!['code_128','ean_8','ean_13','upc_a','upc_e'].includes(format))return;
    cameraResult(result.getText(),format);
   });
  }catch{
