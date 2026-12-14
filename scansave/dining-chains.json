@@ -1,0 +1,200 @@
+[
+  {
+    "id": "mcdonalds",
+    "name": "McDonald's",
+    "category": "Fast food",
+    "domain": "mcdonalds.com",
+    "deals_url": "https://www.mcdonalds.com/us/en-us/deals.html",
+    "rewards_url": "https://www.mcdonalds.com/us/en-us/download-app.html",
+    "restriction": "app_or_participating_location"
+  },
+  {
+    "id": "burgerking",
+    "name": "Burger King",
+    "category": "Fast food",
+    "domain": "bk.com",
+    "deals_url": "https://campaign.bk.com/royal-perks",
+    "rewards_url": "https://campaign.bk.com/royal-perks",
+    "restriction": "royal_perks_account"
+  },
+  {
+    "id": "tacobell",
+    "name": "Taco Bell",
+    "category": "Fast food",
+    "domain": "tacobell.com",
+    "deals_url": "https://www.tacobell.com/offers-and-deals",
+    "rewards_url": "https://www.tacobell.com/rewards",
+    "restriction": "location_or_rewards"
+  },
+  {
+    "id": "wendys",
+    "name": "Wendy's",
+    "category": "Fast food",
+    "domain": "wendys.com",
+    "deals_url": "https://www.wendys.com/offers-coupons",
+    "rewards_url": "https://www.wendys.com/rewards",
+    "restriction": "app_for_personal_offers"
+  },
+  {
+    "id": "chickfila",
+    "name": "Chick-fil-A",
+    "category": "Fast food",
+    "domain": "chick-fil-a.com",
+    "deals_url": "https://www.chick-fil-a.com/app-download",
+    "rewards_url": "https://www.chick-fil-a.com/app-download",
+    "restriction": "app_rewards"
+  },
+  {
+    "id": "popeyes",
+    "name": "Popeyes",
+    "category": "Fast food",
+    "domain": "popeyes.com",
+    "deals_url": "https://www.popeyes.com/offers",
+    "rewards_url": "https://campaign.popeyes.com/rewards",
+    "restriction": "app_or_rewards"
+  },
+  {
+    "id": "kfc",
+    "name": "KFC",
+    "category": "Fast food",
+    "domain": "kfc.com",
+    "deals_url": "https://www.kfc.com/",
+    "rewards_url": "https://www.kfc.com/",
+    "restriction": "location_or_app"
+  },
+  {
+    "id": "arbys",
+    "name": "Arby's",
+    "category": "Fast food",
+    "domain": "arbys.com",
+    "deals_url": "https://www.arbys.com/",
+    "rewards_url": "https://www.arbys.com/",
+    "restriction": "rewards_or_location"
+  },
+  {
+    "id": "sonic",
+    "name": "Sonic Drive-In",
+    "category": "Fast food",
+    "domain": "sonicdrivein.com",
+    "deals_url": "https://www.sonicdrivein.com/",
+    "rewards_url": "https://www.sonicdrivein.com/",
+    "restriction": "app_or_location"
+  },
+  {
+    "id": "jackinthebox",
+    "name": "Jack in the Box",
+    "category": "Fast food",
+    "domain": "jackinthebox.com",
+    "deals_url": "https://www.jackinthebox.com/",
+    "rewards_url": "https://www.jackinthebox.com/",
+    "restriction": "app_or_location"
+  },
+  {
+    "id": "subway",
+    "name": "Subway",
+    "category": "Sandwiches",
+    "domain": "subway.com",
+    "deals_url": "https://www.subway.com/en-us/rewards",
+    "rewards_url": "https://www.subway.com/en-us/rewards",
+    "restriction": "app_or_rewards"
+  },
+  {
+    "id": "dominos",
+    "name": "Domino's",
+    "category": "Pizza",
+    "domain": "dominos.com",
+    "deals_url": "https://www.dominos.com/en/pages/order/coupon",
+    "rewards_url": "https://www.dominos.com/",
+    "restriction": "location_selected"
+  },
+  {
+    "id": "pizzahut",
+    "name": "Pizza Hut",
+    "category": "Pizza",
+    "domain": "pizzahut.com",
+    "deals_url": "https://www.pizzahut.com/",
+    "rewards_url": "https://www.pizzahut.com/",
+    "restriction": "location_selected"
+  },
+  {
+    "id": "papajohns",
+    "name": "Papa Johns",
+    "category": "Pizza",
+    "domain": "papajohns.com",
+    "deals_url": "https://www.papajohns.com/",
+    "rewards_url": "https://www.papajohns.com/",
+    "restriction": "location_selected"
+  },
+  {
+    "id": "littlecaesars",
+    "name": "Little Caesars",
+    "category": "Pizza",
+    "domain": "littlecaesars.com",
+    "deals_url": "https://littlecaesars.com/en-us/",
+    "rewards_url": "https://littlecaesars.com/en-us/",
+    "restriction": "location_selected"
+  },
+  {
+    "id": "dunkin",
+    "name": "Dunkin'",
+    "category": "Coffee & breakfast",
+    "domain": "dunkindonuts.com",
+    "deals_url": "https://www.dunkindonuts.com/rewards/",
+    "rewards_url": "https://www.dunkindonuts.com/rewards/",
+    "restriction": "app_or_rewards"
+  },
+  {
+    "id": "starbucks",
+    "name": "Starbucks",
+    "category": "Coffee & breakfast",
+    "domain": "starbucks.com",
+    "deals_url": "https://www.starbucks.com/rewards",
+    "rewards_url": "https://www.starbucks.com/rewards",
+    "restriction": "app_or_rewards"
+  },
+  {
+    "id": "chipotle",
+    "name": "Chipotle",
+    "category": "Fast casual",
+    "domain": "chipotle.com",
+    "deals_url": "https://www.chipotle.com/rewards",
+    "rewards_url": "https://www.chipotle.com/rewards",
+    "restriction": "rewards_or_location"
+  },
+  {
+    "id": "pandaexpress",
+    "name": "Panda Express",
+    "category": "Fast casual",
+    "domain": "pandaexpress.com",
+    "deals_url": "https://www.pandaexpress.com/",
+    "rewards_url": "https://www.pandaexpress.com/",
+    "restriction": "app_or_location"
+  },
+  {
+    "id": "dairyqueen",
+    "name": "Dairy Queen",
+    "category": "Fast food",
+    "domain": "dairyqueen.com",
+    "deals_url": "https://www.dairyqueen.com/",
+    "rewards_url": "https://www.dairyqueen.com/",
+    "restriction": "app_or_location"
+  },
+  {
+    "id": "fiveguys",
+    "name": "Five Guys",
+    "category": "Fast casual",
+    "domain": "fiveguys.com",
+    "deals_url": "https://www.fiveguys.com/",
+    "rewards_url": "https://www.fiveguys.com/",
+    "restriction": "location_selected"
+  },
+  {
+    "id": "wingstop",
+    "name": "Wingstop",
+    "category": "Fast casual",
+    "domain": "wingstop.com",
+    "deals_url": "https://www.wingstop.com/",
+    "rewards_url": "https://www.wingstop.com/",
+    "restriction": "location_selected"
+  }
+]
