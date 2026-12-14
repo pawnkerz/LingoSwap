@@ -7,6 +7,7 @@
  No provider currently confirms live checkout eligibility for this MVP.
 */
 const MAX_OFFERS=60,MAX_ITEMS=30,MAX_SUBTOTAL_CENTS=5000000;
+const DAY=86400000;
 const toText=(v,max=180)=>String(v==null?'':v).trim().slice(0,max);
 const toCents=v=>{
  if(v==null||v==='')return null;
