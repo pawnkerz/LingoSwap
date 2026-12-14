@@ -2,6 +2,7 @@
 const http = require('node:http');
 const comparison=require('./compare');
 const dining=require('./dining');
+const diningOffers=require('./dining-offers');
 const { URL } = require('node:url');
 const PORT = Number(process.env.PORT || 10000);
 const ORIGIN = 'https://scansave-beta.onrender.com';
@@ -239,11 +240,15 @@ async function discoverPublicDeals(productName,selection){
 const server=http.createServer(async(req,res)=>{
  const host=new URL(req.url||'/', 'http://localhost');
  const origin=req.headers.origin||'';
- if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET,OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin'});res.end();return}
- if(req.method!=='GET'){json(res,405,{error:'METHOD_NOT_ALLOWED'},origin);return}
+ if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin'});res.end();return}
+ const isDiningEvaluation=host.pathname==='/api/dining/evaluate'&&req.method==='POST';
+ if(req.method!=='GET'&&!isDiningEvaluation){json(res,405,{error:'METHOD_NOT_ALLOWED'},origin);return}
  if(host.pathname==='/health'){json(res,200,{ok:true,app:'ScanSave API',
  comparison_connectors:comparison.RETAILERS.length,
  dining_chains:dining.CHAINS.length,
+ dining_evaluation_version:'1.0',
+ dining_supported_linear_barcodes:['UPC-A','UPC-E','EAN-8','EAN-13','Code 128'],
+ dining_checkout_verification:'not_connected',
  dining_mode:'fast_food_beta',
  dining_offer_verification:'official_public_pages_and_separate_unverified_leads',
  comparison_price_sources:['Open Prices','UPCitemdb'],
@@ -256,6 +261,42 @@ const server=http.createServer(async(req,res)=>{
  if(record.used>20){json(res,429,{error:'RATE_LIMITED'},origin);return}
  if(requestLog.size>10000)requestLog.clear();
  try{
+  if(isDiningEvaluation){
+   if(!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json')){
+    json(res,415,{error:'JSON_BODY_REQUIRED'},origin);return;
+   }
+   // Never persist or log raw order/receipt barcode content. Cap request size
+   // and do not include raw payload in errors or responses.
+   let body='',overSize=false;
+   for await (const chunk of req){
+    body+=chunk.toString('utf8');
+    if(body.length>24000){overSize=true;break}
+   }
+   if(overSize){json(res,413,{error:'REQUEST_TOO_LARGE'},origin);return}
+   let input;
+   try{input=JSON.parse(body)}catch{json(res,400,{error:'INVALID_JSON'},origin);return}
+   if(!input||typeof input!=='object'||Array.isArray(input)){
+    json(res,400,{error:'INVALID_ORDER_CONTEXT'},origin);return;
+   }
+   const chain=dining.chainFor(input.restaurant_id);
+   if(!chain){json(res,400,{error:'SUPPORTED_RESTAURANT_REQUIRED'},origin);return}
+   const menu=text(input.menu||'',100);
+   const searchTerm=menu||(Array.isArray(input.items)?input.items.slice(0,4).map(x=>text(x.name,40)).filter(Boolean).join(' '):'');
+   const result=await dining.discover({chainId:chain.id,menu:searchTerm,zip:input.zip||''});
+   const evaluated=diningOffers.matchAndRank(result.offers,{...input,restaurant_id:chain.id},new Date());
+   json(res,200,{
+    status:'ok',chain:result.chain,checked_at:result.checked_at,
+    official_check_status:result.official_check_status,public_feed_status:result.public_feed_status,
+    sources_checked:{official:result.official_check_status,public_feed:result.public_feed_status},
+    source_links:result.links,eligibility:evaluated,
+    warnings:[
+     'An offer displayed by a public page does not confirm eligibility for this order or location.',
+     'No restaurant checkout API is connected. ScanSave does not redeem or generate restaurant codes.',
+     'Receipt/order barcodes are restaurant-specific and are not automatically decoded.',
+     'Any calculated totals exclude taxes, tip, delivery and checkout fees.'
+    ]
+   },origin);return;
+  }
   if(host.pathname==='/api/dining/chains'){
    const q=text(host.searchParams.get('q')||'',100),category=text(host.searchParams.get('category')||'all',45);
    const chains=dining.allChains(q,category);
@@ -300,4 +341,4 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){json(res,503,{error:'DATA_SOURCES_UNAVAILABLE'},origin)}
 });
 if(require.main===module){server.listen(PORT,'0.0.0.0',()=>console.log('ScanSave API listening on '+PORT))}
-module.exports={server,normalizeSovrn,parseRetailerURL,couponOffers,STORE_DIRECTORY,normalizePublicDeals,comparison,dining};
+module.exports={server,normalizeSovrn,parseRetailerURL,couponOffers,STORE_DIRECTORY,normalizePublicDeals,comparison,dining,diningOffers};
