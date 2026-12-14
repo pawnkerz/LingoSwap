@@ -19,7 +19,34 @@ const OFFICIAL_SAVINGS_PAGES=Object.freeze({
  safeway:'https://www.safeway.com/loyalty/coupons-deals',
  albertsons:'https://www.albertsons.com/loyalty/coupons-deals'
 });
-const groups=['All','Shopping','Grocery','Dining','Fast food','Restaurants','Coffee','Pharmacy','Electronics','Home','Apparel','Fuel','Travel','Beauty','Automotive','Pets'];
+const groups=['All','Shopping','Grocery','Dining','Fast food','Restaurants','Coffee','Pharmacy','Electronics','Home','Apparel','Fuel','Travel','Beauty','Automotive','Pets','Toys','Theme parks'];
+const ALIASES={
+ walmart:['wal mart','wal-mart','supercenter'],target:['target circle','target store'],
+ amazon:['amazon prime','amazon shopping'],cvs:['cvs pharmacy','drugstore'],
+ walgreens:['walgreens pharmacy','drugstore'],kroger:['groceries','grocery'],
+ homedepot:['home depot','home improvement'],bestbuy:['best buy','electronics'],
+ mcdonalds:['mcdonalds','mcdonald s','fastfood','restaurant'],footlocker:['foot locker'],
+ nike:['nike shoes','sneakers']
+};
+const CATEGORY_TERMS={'Grocery':['groceries','supermarket','food market'],
+ 'Restaurants':['restaurant','dine in','sit down','food'],
+ 'Fast food':['fastfood','quick service','burger','takeaway'],
+ 'Pharmacy':['pharmacy','pharmacies','drugstore','drug store','chemists'],
+ 'Fuel':['gas','gas station','petrol','fuel'],Automotive:['auto parts','car parts','car store'],
+ Travel:['flight','hotel','airline','vacation','resort'],Apparel:['shoes','sneakers','clothes','fashion'],
+ 'Toys':['toy','toys','games'],'Theme parks':['theme park','amusement park','attraction']};
+const canonical=q=>String(q||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function searchScore(row,q){
+ if(!q)return 0;
+ const normalized=canonical(q),name=canonical(row.name),
+ aliases=[...(ALIASES[row.id]||[]),...(row.aliases||[])].map(canonical),
+ category=categoryOf(row),cat=[category,...(CATEGORY_TERMS[category]||[])].map(canonical);
+ if(name===normalized||aliases.includes(normalized))return 100;
+ if(name.startsWith(normalized)||aliases.some(a=>a.startsWith(normalized)))return 90;
+ if(name.includes(normalized)||aliases.some(a=>a.includes(normalized)))return 75;
+ if(cat.some(x=>x===normalized))return 30;
+ return 0;
+}
 const groupMap={
  'Big box':'Shopping','Warehouse':'Shopping','Marketplace':'Shopping','Discount':'Shopping',
  'Pharmacy & beauty':'Pharmacy','Clothing':'Apparel','Auto':'Automotive',
@@ -28,26 +55,15 @@ const groupMap={
 function categoryOf(row){return groupMap[row.category]||row.category||'Shopping'}
 const featured=records.filter(x=>x.featured);
 function listBrands({q='',category='All',offset=0,limit=48}={}){
- q=String(q||'').toLocaleLowerCase().trim().slice(0,80);
+ q=String(q||'').trim().slice(0,80);
  category=String(category||'All').slice(0,45);
  offset=Math.max(0,Math.min(10000,Number(offset)||0));
  limit=Math.max(1,Math.min(2500,Number(limit)||48));
- const words=q.split(/\s+/).filter(Boolean);
- const found=records.filter(row=>(category==='All'||categoryOf(row)===category)&&
-  (!words.length||words.every(word=>row.name.toLocaleLowerCase().includes(word))));
- found.sort((a,b)=>{
-  const ap=a.featured?1:0,bp=b.featured?1:0;
-  if(ap!==bp)return bp-ap;
-  // For searches, exact names first, then recognizable prefix matches.
-  if(q){
-   const as=a.name.toLocaleLowerCase(),bs=b.name.toLocaleLowerCase();
-   const ax=as===q?3:as.startsWith(q)?2:0,bx=bs===q?3:bs.startsWith(q)?2:0;
-   if(ax!==bx)return bx-ax;
-  }
-  return a.name.localeCompare(b.name,'en');
- });
- return {count:found.length,total:records.length,offset,limit,
-  categories:groups,brands:found.slice(offset,offset+limit).map(safeBrand)};
+ const found=records.filter(row=>(category==='All'||categoryOf(row)===category)&&(!q||searchScore(row,q)>0));
+ found.sort((a,b)=>(q?searchScore(b,q)-searchScore(a,q):0)||
+  ((b.featured?1:0)-(a.featured?1:0))||a.name.localeCompare(b.name,'en'));
+ return {count:found.length,total:records.length,offset,limit,categories:groups,
+   brands:found.slice(offset,offset+limit).map(safeBrand)};
 }
 function safeBrand(row){
  if(!row)return null;
@@ -147,6 +163,21 @@ function isAuthorizedBarcode(offer){
 async function discoverStore({id,zip='',productURL=''},services={}){
  const store=byId.get(String(id||''));if(!store)return {status:'store_not_found'};
  const details=safeBrand(store),signal={};
+ const checkedAt=new Date().toISOString();
+ const source_adapters=[
+  {id:'official_retailer_api',status:'not_connected',checked_at:null,result_count:0,reason:'Retailer credentials or partner API not configured'},
+  {id:'merchant_official_deals',status:'link_only',checked_at:null,result_count:0,reason:'Official offer links provided; not automatically fetched unless permitted restaurant adapter supports it'},
+  {id:'affiliate_product_codes',status:services.product?'attempting':'not_connected',checked_at:services.product?checkedAt:null,result_count:0,
+   reason:services.product?'Exact product URL supplied for optional approved provider check':'Exact product URL and approved provider credentials required'},
+  {id:'public_merchant_feed',status:services.retail?'attempting':'not_connected',checked_at:services.retail?checkedAt:null,result_count:0,reason:services.retail?'Limited public merchant feed; merchant matching required':'No general public merchant source integrated'},
+  {id:'restaurant_official_page',status:services.dining&&store.dining_id?'attempting':'not_applicable',checked_at:services.dining&&store.dining_id?checkedAt:null,result_count:0,
+   reason:'Permitted official restaurant page; robots and availability restrictions apply'},
+  {id:'retailer_app_loyalty',status:'not_connected',checked_at:null,result_count:0,reason:'No private account OAuth or merchant approval'},
+  {id:'merchant_checkout_barcode',status:'not_connected',checked_at:null,result_count:0,reason:'No authorized checkout barcode provider'},
+  {id:'nearby_branch_eligibility',status:'not_connected',checked_at:null,result_count:0,reason:'Postal region available but no verified nearby-location inventory or geocoding feed'},
+  {id:'tax_quote',status:'not_connected',checked_at:null,result_count:0,reason:'No address-specific tax API configured'}
+ ];
+ const source=(id,status,count,reason)=>{const row=source_adapters.find(x=>x.id===id);if(row){row.status=status;row.checked_at=checkedAt;row.result_count=count||0;if(reason)row.reason=reason}};
  const candidates=[];
  const deps={dining:services.dining||null,retail:services.retail||null,product:services.product||null};
  const jobs=[];
@@ -156,17 +187,22 @@ async function discoverStore({id,zip='',productURL=''},services={}){
    .then(result=>{
     signal.official=result.official_check_status||'unavailable';
     signal.public_feed=result.public_feed_status||'unavailable';
+    source('restaurant_official_page',signal.official==='checked'?'searched':signal.official==='not_permitted_or_unavailable'?'restricted':'unavailable',
+      result.offers?.filter(x=>x.source==='official_chain_page').length||0);
+    source('public_merchant_feed',signal.public_feed==='ok'?'searched':'unavailable',
+      result.offers?.filter(x=>x.source==='public_merchant_feed').length||0);
     for(const o of Array.isArray(result.offers)?result.offers:[]){
      candidates.push(normalizeCandidate(o,{kind:o.source==='official_chain_page'?'official':'public',store,provider:o.source}));
     }
-   }).catch(()=>{signal.official='unavailable';signal.public_feed='unavailable'}));
+   }).catch(()=>{signal.official='unavailable';signal.public_feed='unavailable';source('restaurant_official_page','error',0);source('public_merchant_feed','error',0)}));
  }else if(deps.retail&&store.source==='curated'&&!chain){
   jobs.push(Promise.resolve().then(()=>deps.retail('',store.id)).then(result=>{
    signal.public_feed=result.status||'unavailable';
+   source('public_merchant_feed',result.status==='ok'?'searched':'unavailable',result.offers?.length||0);
    for(const o of Array.isArray(result.offers)?result.offers:[]){
     candidates.push(normalizeCandidate(o,{kind:'public',store,provider:o.provider||'Public merchant feed'}));
    }
-  }).catch(()=>{signal.public_feed='unavailable'}));
+  }).catch(()=>{signal.public_feed='unavailable';source('public_merchant_feed','error',0)}));
  }else{
   signal.public_feed='not_connected';
   signal.official='not_connected';
@@ -174,10 +210,12 @@ async function discoverStore({id,zip='',productURL=''},services={}){
  if(productURL&&deps.product){
   jobs.push(Promise.resolve().then(()=>deps.product(productURL)).then(result=>{
    signal.product_code=result.status||'unavailable';
+   source('affiliate_product_codes',result.status==='ok'?'searched':result.status==='not_configured'?'credentials_missing':'unavailable',
+    result.offers?.filter(o=>o.verified===true).length||0);
    for(const o of Array.isArray(result.offers)?result.offers:[]){
     if(o.verified===true)candidates.push(normalizeCandidate(o,{kind:'online_verified',store,provider:'Sovrn'}));
    }
-  }).catch(()=>{signal.product_code='unavailable'}));
+  }).catch(()=>{signal.product_code='unavailable';source('affiliate_product_codes','error',0)}));
  }
  await Promise.all(jobs);
  const ranked=uniqueAndRank(candidates);
@@ -189,6 +227,7 @@ async function discoverStore({id,zip='',productURL=''},services={}){
   best_discovered_offer:ranked[0]||null,
   offers:ranked,
   sources:signal,
+  source_adapters,
   source_links:links(store,zip),
   verified_usable_count:0,
   store_specific_barcode_available:false,
@@ -204,4 +243,4 @@ async function discoverStore({id,zip='',productURL=''},services={}){
   }
  };
 }
-module.exports={records,listBrands,safeBrand,links,uniqueAndRank,normalizeCandidate,discoverStore,isAuthorizedBarcode,OFFICIAL_SAVINGS_PAGES};
+module.exports={records,searchScore,canonical,listBrands,safeBrand,links,uniqueAndRank,normalizeCandidate,discoverStore,isAuthorizedBarcode,OFFICIAL_SAVINGS_PAGES};
