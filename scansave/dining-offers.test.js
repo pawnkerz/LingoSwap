@@ -143,3 +143,12 @@ test('valid UPC/EAN can match a user-entered item GTIN without guessing the rest
  assert.equal(r.order_context.barcode.item_id,'bottle');
  assert.equal(r.definitely_redeemable_count,0);
 });
+
+test('order subtotal conflicts cannot produce a deceptively precise final total',()=>{
+ const deal=offer('A','retailer_offer');
+ const r=e.matchAndRank([deal],context({subtotal:40,
+  items:[{id:'combo',name:'Combo',unit_price:30,quantity:1}]}),new Date(TODAY));
+ assert.equal(r.order_context.subtotal_consistent,false);
+ assert.equal(r.ranked_offers[0].eligibility,'needs_verification');
+ assert.equal(r.best_combination,null);
+});
