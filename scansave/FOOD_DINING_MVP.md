@@ -1,50 +1,65 @@
-# ScanSave Food & Dining MVP — Phase 1
+# ScanSave Food & Dining — Linear Barcode, Matching & Stacking MVP
 
-## Product scope
-- Barcode-powered retail comparison remains the default ScanSave mode.
-- Sixth bottom-navigation tab: Food.
-- Search/select 22 quick-service, pizza, coffee, sandwich, and fast-casual chains.
-- Search text by menu item/meal/bundle and optional U.S. five-digit ZIP.
-- Camera QR/barcode capture. Restaurant QR values are treated as untrusted text, never automatically opened or redeemed.
-- Optional menu, receipt, or offer photo; on-device OCR via Tesseract.js v7 loaded only on user action.
-- Public official restaurant offer pages checked **only where robots.txt allows**, with a bounded request/response size, no redirects, and a ten- to thirty-minute cache.
-- Optional publicly listed third-party merchant deal leads explicitly marked unverified.
-- Official deals and rewards links, manufacturer-like promotion searches, bundle searches, location-specific search links.
-- Receipt-confirmed dining records stored locally in the existing `ss-purchases-v1` ledger with `category: food`.
-- Overall yearly/all-time totals include Food and Shopping; category breakdown shows Food separately (not in addition).
+## Core product
+The original retail barcode scanner and its pricing comparison remain unchanged. Food & Dining has its own page and scanner intent.
 
-## Data contract
-`GET /api/dining/chains?q=&category=`
-- Returns curated chain directory, category, official deals and rewards URLs.
-- A restaurant-directory entry **does not** establish live coupon feed access.
+### Food capture
+- **UPC-A, UPC-E, EAN-8, EAN-13, Code 128** one-dimensional barcode camera scanning; manual value entry remains supported.
+- The old Food QR capture/QR decoder was removed. Official restaurant apps may use QR codes for their own loyalty/reward redemption, but ScanSave Food does not scan or generate them.
+- UPC/EAN/GTIN identifies a trade item **only when a trusted catalog maps that GTIN**. An exact match to a user-entered cart GTIN can be displayed without claiming restaurant-side verification.
+- Code 128/receipt barcodes are merchant-defined. Without an authorized decoder, they are **opaque**; never guess restaurant/order/receipt/offer details or infer redemption from the characters.
+- Restaurant, ZIP/branch, order channel, membership, items/quantities/unit prices, regular pre-tax subtotal, local order date/time and timezone-converted instant are entered by the shopper.
+- Scanned barcode is POSTed only when the shopper initiates Food search and is not echoed, persisted or logged by the application backend. Menu/receipt photo OCR remains opt-in and on-device.
 
-`GET /api/dining/search?chain=<id>&menu=<query>&zip=<5 digits>`
-- Returns chain, checked_at, official check status, public feed status, offers, and source links.
-- `verification: advertised_publicly` means an offer phrase was seen on a permitted official public page. Not account or location verified.
-- `verification: not_verified_for_menu_item` means a third-party lead, not a redeemable coupon.
-- `verified_usable_count` remains 0 until a future authenticated/approved retailer verification channel establishes account, branch, cart and expiration eligibility.
-- No automatically counted savings; do not label an external search snippet as a verified coupon.
+### Public source discovery
+- Curated directory currently includes 22 fast-food, coffee, pizza, sandwich and fast-casual chains.
+- `GET /api/dining/chains`: restaurant selection.
+- `GET /api/dining/search`: legacy public discovery without QR; official restaurant promotions subject to robots.txt and bounded fetches, plus public merchant deal leads where available.
+- `POST /api/dining/evaluate` (JSON, size limit 24 kB): discovery + strict eligibility and combination evaluation. Check official deals/rewards page entry points, a permitted public merchant feed and provide additional links for promo codes, bundles and local offers. External search links are **not** proof of live coupons.
 
-## Security and privacy
-- No arbitrary URL fetching or bypassing robots restrictions.
-- No personal restaurant account credentials stored in ScanSave.
-- QR/barcode content remains on the device unless user explicitly follows a link; the Food search does **not** transmit raw QR payloads or receipt images.
-- Browser OCR downloads Tesseract.js code/language data and processes image data on-device; results must be reviewed.
-- Menu/receipt photo is not uploaded to the ScanSave backend. Local object URLs are created for preview only.
-- Receipt-verified savings are **user-attested**, not restaurant-API verified.
-- Back up local savings on the Savings tab before changing browsers/devices.
+## POST order-context schema
+```json
+{
+  "restaurant_id": "wendys",
+  "menu": "Combo",
+  "barcode": "EXAMPLE-RECEIPT-CODE",
+  "barcode_format": "code_128",
+  "zip": "98338",
+  "store_id": "",
+  "channel": "pickup",
+  "membership": true,
+  "local_datetime": "2026-12-13T12:10",
+  "order_at_iso": "2026-12-13T20:10:00.000Z",
+  "subtotal": 30,
+  "items": [{"id": "combo", "name": "Combo", "quantity": 1, "unit_price": 30, "gtin": null}],
+  "promo_code": ""
+}
+```
+This is a schema illustration; the example code is **not a real coupon or receipt**.
 
-## Current limits
-- Full-service and independent restaurants are later-phase work.
-- No retailer-issued loyalty barcode generation, account-specific app offers, or purchase execution.
-- ZIP only changes external local-search shortcuts; it is not live store availability filtering.
-- No universal online coupon search engine or guaranteed live chain offer coverage.
-- Exact ready-to-redeem status cannot be proven for account/location-specific promotions without authorized retailer integration.
+## Offer model and evaluation
+- Each candidate stores `source_type`, `source_url`, `observed_at`, `verification_status`, `code` (when actually sourced), `barcode_presentation` (only when an authorized restaurant source declares an original restaurant-issued symbol), `automatic_discount` (only when an authorized API asserts it), `rules_complete`, `rules`, `discount`.
+- Rules cover restaurant, item IDs/GTIN and quantity, ZIP/store participation, order channel, date and time windows and expiry, membership, minimum subtotal, max savings, redemption restrictions, stacking group, mutual stacking approvals and one-per-order.
+- Offer classifications: `matches_published_rules`, `needs_verification`, `ineligible`. A public coupon/title without complete rules is always unverified, irrespective of its claimed percentage.
+- Sources older than seven days cannot establish `matches_published_rules` under the current safety checks.
+- A published-rule estimate remains **unconfirmed until restaurant checkout**. No offer in the current public-source feed has a restaurant checkout confirmation signal.
+- Amounts calculated in integer cents. Item-specific discounts apply only to item-scoped prices, not unrelated cart lines. Exact timestamp expiry uses UTC instant when source provides one.
+- Stack conservatively: unknown means not combinable; McDonald's official terms generally limit one deal per visit; Wendy's published rewards FAQ permits one reward and one offer per order, but the engine requires explicit mutually compatible offer rules to compute the pair. Unresolved percent/bundle sequencing is not added together.
+- Rank individual candidates by eligibility and potential savings. Output ranked allowable combinations, potential pre-tax savings and estimated pre-tax total **only where amounts and terms are complete**. Never add potential savings to confirmed lifetime savings.
+- Codes from external public listings may be shown with an unverified warning. Restaurant-issued barcodes are presented only from an authorized source; no universal/synthetic POS barcode generation.
 
-## Next iteration
-- Authenticated, authorized restaurant offer feeds.
-- Menu item identification matched to an authorized menu catalog.
-- Location/branch-aware eligibility and app deeplinks.
-- Receipt OCR fields as suggestions (never automatic financial totals), optional order confirmation.
-- Full-service restaurant discovery, happy hours, private offers with consent.
-- First-party accounts for multi-device saved histories with RLS.
+## Privacy and known limitations
+- Scanner cannot identify a restaurant or order from arbitrary receipt/Code 128 barcode without that restaurant's mapping/approval.
+- No live restaurant checkout, ordering API, user loyalty account or private app-offer integration is connected. Thus there may be **zero** currently verified redeemable coupons even after a complete search.
+- Official sites may prohibit automated reading or require location/account login; do not bypass access controls. ZIP currently helps locate public search links, not live branch-specific availability.
+- No automatic coupon application/redeeming. Customer must validate code/barcode in the actual merchant app or checkout.
+- Completed purchases are separately recorded only after shopper attestation and are saved locally with the existing retail lifetime ledger. Users should back up their savings history when changing devices.
+
+## Next integrations
+- Authorized restaurant-issued offer feeds with structured item IDs, eligibility restrictions, current price and expiry.
+- Approved order/receipt barcode decoders and live location/menu data.
+- Approved loyalty account permissions, checkout verification, explicit stacking/discount-order semantics.
+- Full-service independent restaurants, once source provenance and terms become reliable.
+
+## Test coverage
+`node --test scansave/dining-offers.test.js` covers GTIN validation, merchant-specific Code128 opaqueness, full and missing eligibility, min/order/channel/location/date/membership, published-rule savings, discounts bounded to item scopes, time expiry, public source staleness, source-forged barcode rejection and conservative McDonald's/Wendy's stacking.
