@@ -1,9 +1,12 @@
 'use strict';
 // Dedicated, authenticated JSON endpoints. No address, password or bearer token is logged.
+const crypto=require('node:crypto');
 const account=require('./accounts');
+const oauth=require('./oauth');
 const prefixes=['/api/auth/','/api/user-coupons','/api/user-purchases'];
 const methods={
  '/api/auth/status':['GET'],'/api/auth/signup':['POST'],'/api/auth/signin':['POST'],
+ '/api/auth/google/start':['GET'],'/api/auth/google/callback':['GET'],'/api/auth/google/exchange':['POST'],
  '/api/auth/verify-email':['GET'],'/api/auth/resend-verification':['POST'],
  '/api/auth/forgot-password':['POST'],'/api/auth/reset-password':['POST'],
  '/api/auth/session':['GET'],'/api/auth/profile':['PATCH'],'/api/auth/signout':['POST'],
@@ -15,6 +18,13 @@ const safeError=e=>{
  'COUPON_DETAILS_REQUIRED','LINEAR_BARCODE_FORMAT_REQUIRED','INVALID_DISCOUNT','INVALID_RECEIPT',
  'EMAIL_PROVIDER_NOT_CONFIGURED','EMAIL_DELIVERY_FAILED','EMAIL_NOT_VERIFIED',
  'INVALID_VERIFICATION_TOKEN','INVALID_RESET_TOKEN'];
+const googleStates=new Map(),googleExchanges=new Map();
+const appURL=()=>String(process.env.RESEND_APP_URL||'https://scansave-beta.onrender.com').trim().replace(/\/$/,'');
+const stateSecret=()=>String(process.env.GOOGLE_OAUTH_STATE_SECRET||process.env.GOOGLE_CLIENT_SECRET||'');
+function redirect(res,url){res.writeHead(302,{'Location':url,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});res.end()}
+function googleResultURL(params){const url=new URL(appURL()+'/');url.searchParams.set('google_oauth',params.status);if(params.code)url.searchParams.set('code',params.code);if(params.reason)url.searchParams.set('reason',params.reason);return url.href}
+function pruneGoogle(){const now=Date.now();for(const [key,value] of googleStates)if(value<now)googleStates.delete(key);for(const [key,value] of googleExchanges)if(value.expires<now)googleExchanges.delete(key)}
+function consumeExchange(code){pruneGoogle();const row=googleExchanges.get(String(code||''));if(!row){return null}googleExchanges.delete(String(code));return row}
  return allowed.includes(e.message)?e.message:'REQUEST_NOT_COMPLETED';
 };
 async function readBody(req,max=16000){
@@ -38,6 +48,26 @@ async function handler(req,res,host,origin,json){
   json(res,503,{error:'ACCOUNT_SERVICE_UNAVAILABLE',account:account.status()},origin);return true;
  }
  try{
+  if(route==='/api/auth/google/start'){
+   const cfg=oauth.readConfig();if(!cfg.configured){redirect(res,googleResultURL({status:'error',reason:'not_configured'}));return true}
+   const state=oauth.createState(stateSecret());googleStates.set(state,Date.now()+10*60*1000);pruneGoogle();redirect(res,oauth.authorizationURL(cfg,state));return true;
+  }
+  if(route==='/api/auth/google/callback'){
+   const state=String(host.searchParams.get('state')||''),code=String(host.searchParams.get('code')||'');
+   const valid=oauth.verifyState(state,stateSecret())&&googleStates.delete(state);
+   if(!valid||!code){redirect(res,googleResultURL({status:'error',reason:'invalid_request'}));return true}
+   try{
+    const result=await account.googleSignin(await oauth.exchangeCode(code,oauth.readConfig()));
+    const handoff=crypto.randomBytes(32).toString('base64url');googleExchanges.set(handoff,{expires:Date.now()+60*1000,token:result.token,profile:result.profile});pruneGoogle();
+    redirect(res,googleResultURL({status:'exchange',code:handoff}));
+   }catch{redirect(res,googleResultURL({status:'error',reason:'provider_failed'}))}
+   return true;
+  }
+  if(route==='/api/auth/google/exchange'){
+   const result=consumeExchange((await readBody(req)).code);
+   if(!result){json(res,400,{error:'GOOGLE_OAUTH_FAILED'},origin);return true}
+   json(res,200,{status:'ok',token:result.token,profile:result.profile},origin);return true;
+  }
   if(route==='/api/auth/verify-email'){
    const profile=await account.verifyEmail(String(host.searchParams.get('token')||''));
    json(res,200,{status:'ok',verified:true,profile},origin);return true;

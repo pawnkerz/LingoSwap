@@ -18,6 +18,11 @@ test('identity requires person name, real email structure and an address',()=>{
  assert.equal(p.email,'person@example.com');assert.equal(p.first_name,'A');
  assert.throws(()=>account.normalizeProfile({first_name:'A',last_name:'B',email:'no',address:p.address}));
 });
+test('Google identity requires a verified email and never invents an address',()=>{
+ const p=account.normalizeGoogleIdentity({subject:'google-1',email:' PERSON@Example.COM ',emailVerified:true,firstName:'Test',lastName:'Person'});
+ assert.deepEqual(p,{subject:'google-1',email:'person@example.com',first_name:'Test',last_name:'Person'});
+ assert.throws(()=>account.normalizeGoogleIdentity({subject:'google-1',email:'person@example.com',emailVerified:false,firstName:'Test',lastName:'Person'}),/GOOGLE_EMAIL_NOT_VERIFIED/);
+});
 test('password hashes are salted, constant-time comparable and not stored as plaintext',()=>{
  const password='LongSecurePass1234';
  assert.ok(account.strongPassword(password));

@@ -253,6 +253,8 @@ details summary:after{content:"+";font-size:20px;color:#75a7eb}details[open] sum
     </div>
     <button id="authSubmit" class="primary" type="submit">CREATE ACCOUNT</button>
     <div id="authMessage" class="status-note" role="status" aria-live="polite"></div>
+    <div class="auth-divider" aria-hidden="true"><span>or</span></div>
+    <button id="googleSignInAction" class="secondary google-auth" type="button">Continue with Google</button>
     <div class="inline-actions"><button id="forgotPasswordAction" class="secondary" type="button" hidden>Forgot password?</button><button id="resendVerificationAction" class="secondary" type="button" hidden>Resend verification email</button></div>
    </form>
   </section>
@@ -814,6 +816,7 @@ function updateMode(mode){
  $('authPassword').autocomplete=signin?'current-password':'new-password';
  $('authEmail').required=!reset;
  $('forgotPasswordAction').hidden=signup||reset;$('resendVerificationAction').hidden=signup||reset;
+ $('googleSignInAction').hidden=reset;
  ['authFirst','authLast','authStreet','authCity','authState','authPostal'].forEach(id=>{$(id).required=signup});
  accountMessage('');
 }
@@ -905,6 +908,24 @@ async function onSubmitAuth(ev){
    'Could not create or open your account. Check all fields and try again.',true);
  }finally{button.disabled=!accountOnline}
 }
+function startGoogleSignIn(){
+ if(!accountOnline){accountMessage('Secure account storage is not connected yet. No sign-in was started.',true);return}
+ accountMessage('Opening Google sign-in…');window.location.href=API+'/api/auth/google/start';
+}
+async function handleGoogleOAuth(){
+ if(typeof location==='undefined')return;
+ const params=new URLSearchParams(location.search),mode=params.get('google_oauth'),code=params.get('code'),reason=params.get('reason');
+ if(!mode)return;
+ history.replaceState({},'',location.pathname);show('account');updateMode('signin');
+ if(mode==='error'){accountMessage(reason==='not_configured'?'Google sign-in is not connected yet.':'Google sign-in could not be completed.',true);return}
+ if(mode!=='exchange'||!code){accountMessage('Google sign-in could not be completed.',true);return}
+ accountMessage('Completing Google sign-in…');
+ try{
+  const r=await fetch(API+'/api/auth/google/exchange',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({code})});
+  const data=await r.json();if(!r.ok)throw Error(data.error||'GOOGLE_OAUTH_FAILED');
+  accessToken=data.token;tokenStorage?.setItem('scansave-access-v1',accessToken);applyProfile(data.profile);await refreshSavings();accountMessage('Signed in with Google.');
+ }catch{accountMessage('Google sign-in could not be completed. Try again.',true)}
+}
 async function requestPasswordReset(){
  const address=$('authEmail').value.trim();
  if(!address){accountMessage('Enter your email address first.',true);return}
@@ -980,6 +1001,7 @@ $('modeSignUp').onclick=()=>updateMode('signup');
 $('modeSignIn').onclick=()=>updateMode('signin');
 $('forgotPasswordAction').onclick=requestPasswordReset;
 $('resendVerificationAction').onclick=resendVerificationEmail;
+$('googleSignInAction').onclick=startGoogleSignIn;
 $('authForm').onsubmit=onSubmitAuth;
 $('profileForm').onsubmit=onSaveProfile;
 $('signOut').onclick=onSignout;
@@ -1025,6 +1047,7 @@ async function savePaperCoupon(ev){
 $('paperForm').onsubmit=savePaperCoupon;
 $('scanPaper').onclick=()=>startCamera('paper');
 handleEmailLink();
+handleGoogleOAuth();
 bootAccount();
 
 $('brandHome').onclick=()=>show('home');

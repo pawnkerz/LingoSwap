@@ -90,6 +90,11 @@ function harness(opts={}){
  return {get:id=>refs.get(id),state,storage,legacy,ctx};
 }
 async function flush(){for(let i=0;i<25;i++)await Promise.resolve()}
+test('sign-in mode exposes Google OAuth alongside email/password',async()=>{
+ const h=harness({authenticated:false});await flush();
+ h.get('navProfile').onclick();h.get('modeSignIn').onclick();
+ assert.equal(h.get('googleSignInAction').hidden,false);
+});
 function search(h,q){
  h.get('brandSearch').value=q;h.get('brandSearch').oninput({target:h.get('brandSearch')});
  return flush();

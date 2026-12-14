@@ -2,9 +2,11 @@
 // ScanSave authenticated persistence. Raw address and session tokens never appear in URLs or logs.
 const crypto=require('node:crypto');
 const email=require('./email');
+const oauth=require('./oauth');
 const STATES=new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '));
 const clean=(x,max)=>String(x??'').trim().replace(/\s+/g,' ').slice(0,max);
 const emailOK=x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
+const emptyAddress={line1:'',line2:'',city:'',state:'',postal_code:'',country:'US'};
 const money=x=>x===''||x==null?null:(Number.isFinite(Number(x))&&Number(x)>=0&&Number(x)<=50000?Math.round(Number(x)*100):NaN);
 const DB=process.env.DATABASE_URL;
 let pool=null,ready=false,lastError=null,initialization=null;
@@ -35,9 +37,10 @@ function verifyPassword(password,salt,hash){
 function sessionHash(token){return crypto.createHash('sha256').update(token).digest('hex')}
 function bearer(value){const m=/^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(value||'');return m?m[1]:null}
 function configured(){return !!process.env.DATABASE_URL}
-function status(){const mail=email.readConfig();return {configured:configured(),ready,storage:'postgres',last_error:ready?null:lastError,
+function status(){const mail=email.readConfig(),google=oauth.readConfig();return {configured:configured(),ready,storage:'postgres',last_error:ready?null:lastError,
   location_resolution:'postal_and_state_only',geocoding_connected:false,tax_rate_provider_connected:false,
-  email_verification:{configured:mail.configured,sender_configured:!!mail.from}}}
+  email_verification:{configured:mail.configured,sender_configured:!!mail.from},
+  google_oauth:{configured:google.configured}}}
 function need(){if(!ready||!pool)throw Error('ACCOUNT_STORAGE_UNAVAILABLE')}
 function publicUser(u){return {id:u.id,first_name:u.first_name,last_name:u.last_name,email:u.email,address:u.address,email_verified:!!u.email_verified_at,updated_at:u.updated_at}}
 async function init(){
@@ -51,6 +54,9 @@ async function init(){
    const sql=[
     'create table if not exists scansave_users (id uuid primary key default gen_random_uuid(), first_name varchar(75) not null,last_name varchar(75) not null,email varchar(255) not null unique,password_salt varchar(80) not null,password_hash varchar(180) not null,address jsonb not null,email_verified_at timestamptz,created_at timestamptz not null default now(),updated_at timestamptz not null default now())',
     'alter table scansave_users add column if not exists email_verified_at timestamptz',
+    'alter table scansave_users add column if not exists oauth_provider varchar(24)',
+    'alter table scansave_users add column if not exists oauth_subject varchar(255)',
+    'create unique index if not exists ss_users_oauth_idx on scansave_users(oauth_provider,oauth_subject) where oauth_provider is not null and oauth_subject is not null',
     'create table if not exists scansave_sessions (token_hash char(64) primary key,user_id uuid not null references scansave_users(id) on delete cascade,expires_at timestamptz not null,created_at timestamptz not null default now())',
     'create index if not exists ss_sessions_user_idx on scansave_sessions(user_id)',
     'create table if not exists scansave_email_tokens (token_hash char(64) primary key,user_id uuid not null references scansave_users(id) on delete cascade,kind varchar(24) not null,expires_at timestamptz not null,used_at timestamptz,created_at timestamptz not null default now())',
@@ -74,6 +80,11 @@ async function createSession(id,db){
  return token;
 }
 function requireEmailProvider(){if(!email.readConfig().configured)throw Error('EMAIL_PROVIDER_NOT_CONFIGURED')}
+function normalizeGoogleIdentity(input){
+ const subject=clean(input?.subject,255),address=clean(input?.email,255).toLowerCase();
+ if(!subject||!emailOK(address)||input?.emailVerified!==true)throw Error('GOOGLE_EMAIL_NOT_VERIFIED');
+ return {subject,email:address,first_name:clean(input.firstName,75)||'Google',last_name:clean(input.lastName,75)||'User'};
+}
 async function issueEmailToken(userId,kind,db){
  const token=email.createToken(),ttl=kind==='verify'?'24 hours':'1 hour';
  await db.query('delete from scansave_email_tokens where user_id=$1 and kind=$2',[userId,kind]);
@@ -102,6 +113,23 @@ async function signin({email,password}){
  if(!u){hashPassword(password,'abcdefghijklmnopqrstuvwx');throw Error('INVALID_CREDENTIALS')}
  if(!verifyPassword(password,u.password_salt,u.password_hash))throw Error('INVALID_CREDENTIALS');
  if(!u.email_verified_at)throw Error('EMAIL_NOT_VERIFIED');
+ const token=await createSession(u.id,pool);return {token,profile:publicUser(u)};
+}
+async function googleSignin(identity){
+ need();const p=normalizeGoogleIdentity(identity);
+ const existing=await pool.query("select * from scansave_users where oauth_provider='google' and oauth_subject=$1",[p.subject]);
+ let u=existing.rows[0];
+ if(!u){
+  const byEmail=await pool.query('select * from scansave_users where email=$1',[p.email]);
+  if(byEmail.rows[0]){
+   const linked=await pool.query("update scansave_users set oauth_provider='google',oauth_subject=$1,email_verified_at=coalesce(email_verified_at,now()),updated_at=now() where id=$2 returning *",[p.subject,byEmail.rows[0].id]);
+   u=linked.rows[0];
+  }else{
+   const pwd=hashPassword(crypto.randomBytes(32).toString('base64url')+'Aa1');
+   const created=await pool.query("insert into scansave_users(first_name,last_name,email,password_salt,password_hash,address,email_verified_at,oauth_provider,oauth_subject) values($1,$2,$3,$4,$5,$6::jsonb,now(),'google',$7) returning *",[p.first_name,p.last_name,p.email,pwd.salt,pwd.hash,JSON.stringify(emptyAddress),p.subject]);
+   u=created.rows[0];
+  }
+ }
  const token=await createSession(u.id,pool);return {token,profile:publicUser(u)};
 }
 async function verifyEmail(token){
@@ -151,7 +179,7 @@ async function resetPassword(token,password){
 }
 async function session(token){
  need();if(!/^[A-Za-z0-9_-]{32,256}$/.test(token||''))return null;
- const r=await pool.query('select u.id,u.first_name,u.last_name,u.email,u.address,u.updated_at from scansave_sessions s join scansave_users u on u.id=s.user_id where s.token_hash=$1 and s.expires_at>now()',[sessionHash(token)]);
+ const r=await pool.query('select u.id,u.first_name,u.last_name,u.email,u.address,u.oauth_provider,u.updated_at from scansave_sessions s join scansave_users u on u.id=s.user_id where s.token_hash=$1 and s.expires_at>now()',[sessionHash(token)]);
  return r.rows[0]?publicUser(r.rows[0]):null;
 }
 async function signout(token){need();if(token)await pool.query('delete from scansave_sessions where token_hash=$1',[sessionHash(token)])}
@@ -218,4 +246,4 @@ async function listPurchases(uid){
 async function removePurchase(uid,id){
  need();const r=await pool.query('delete from scansave_purchases where user_id=$1 and id=$2 returning id',[uid,id]);return !!r.rowCount;
 }
-module.exports={init,status,normalizeAddress,normalizeProfile,strongPassword,hashPassword,verifyPassword,bearer,normalizeCoupon,normalizePurchase,signup,signin,verifyEmail,resendVerification,requestPasswordReset,resetPassword,session,signout,updateProfile,addCoupon,listCoupons,removeCoupon,addPurchase,listPurchases,removePurchase};
+module.exports={init,status,normalizeAddress,normalizeProfile,normalizeGoogleIdentity,strongPassword,hashPassword,verifyPassword,bearer,normalizeCoupon,normalizePurchase,signup,signin,googleSignin,verifyEmail,resendVerification,requestPasswordReset,resetPassword,session,signout,updateProfile,addCoupon,listCoupons,removeCoupon,addPurchase,listPurchases,removePurchase};
