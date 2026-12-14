@@ -698,6 +698,190 @@ async function startCamera(purpose){
   $('cameraStatus').textContent='Camera scanning is unavailable or permission was denied. Close this window and enter the printed barcode manually.';
  }
 }
+
+/* Account workflow: no local password/address storage; access token scoped to browser tab. */
+function authHeaders(){const h={Accept:'application/json'};if(accessToken)h.Authorization='Bearer '+accessToken;return h}
+async function privateAPI(path,opt={}){
+ const headers={...authHeaders(),...(opt.headers||{})};
+ if(opt.body)headers['Content-Type']='application/json';
+ return fetch(API+path,{...opt,headers});
+}
+function accountMessage(value,failed=false){
+ const el=$('authMessage');el.textContent=value;el.className='status-note'+(failed?' error':'');
+}
+function updateMode(mode){
+ authMode=mode;
+ const signup=mode==='signup';
+ $('modeSignUp').classList.toggle('active',signup);
+ $('modeSignIn').classList.toggle('active',!signup);
+ $('signupFields').hidden=!signup;$('signupAddress').hidden=!signup;
+ $('authSubmit').textContent=signup?'CREATE ACCOUNT':'SIGN IN';
+ $('accountHeading').textContent=signup?'Create your ScanSave account.':'Welcome back.';
+ $('passwordHint').hidden=!signup;
+ $('authPassword').autocomplete=signup?'new-password':'current-password';
+ ['authFirst','authLast','authStreet','authCity','authState','authPostal'].forEach(id=>{$(id).required=signup});
+ accountMessage('');
+}
+function openAccount(fromStore){
+ returnToStore=fromStore&&currentView==='store';
+ if(currentProfile){show('account');return}
+ updateMode('signup');show('account');
+}
+function getAddress(prefix){
+ return {line1:$(prefix+'Street').value.trim(),line2:$(prefix+'Unit').value.trim(),
+ city:$(prefix+'City').value.trim(),state:$(prefix+(prefix==='auth'?'State':'State')).value.trim().toUpperCase(),
+ postal_code:$(prefix==='auth'?'authPostal':'profileZip').value.trim()};
+}
+function applyProfile(profile){
+ currentProfile=profile;
+ $('navProfile').textContent=profile.first_name||'Profile';
+ paintProfile();
+ $('importOldHistory').hidden=!(localStorage.getItem(HISTORY_KEY)&&!localStorage.getItem('ss-old-history-imported'));
+}
+function paintProfile(){
+ $('authEntry').hidden=!!currentProfile;$('accountProfile').hidden=!currentProfile;
+ $('accountConnection').textContent=currentProfile?'Your address and coupons are stored in your account, not in links.':
+  accountOnline?'Sign up or sign in to use store coupons and saved purchases.':
+  'Account service is not connected. Signup and checkout search are unavailable; no personal data will be saved.';
+ $('authSubmit').disabled=!accountOnline;
+ if(!currentProfile)return;
+ const p=currentProfile,addr=p.address||{};
+ $('accountHeading').textContent='Your account.';
+ $('accountSubtitle').textContent='Edit your address and personal details here. Your complete street address is private.';
+ $('profileGreeting').textContent='Hi, '+p.first_name;
+ $('profileEmail').textContent=p.email;
+ $('profileFirst').value=p.first_name||'';$('profileLast').value=p.last_name||'';
+ $('profileStreet').value=addr.line1||'';$('profileUnit').value=addr.line2||'';
+ $('profileCity').value=addr.city||'';$('profileState').value=addr.state||'';
+ $('profileZip').value=addr.postal_code||'';
+}
+async function bootAccount(){
+ try{
+  const r=await fetch(API+'/api/auth/status',{headers:{Accept:'application/json'}});
+  const data=await r.json();
+  accountOnline=!!(r.ok&&data.account?.ready);
+ }catch{accountOnline=false}
+ if(accountOnline&&accessToken){
+  try{
+   const r=await privateAPI('/api/auth/session');
+   if(r.ok){const data=await r.json();applyProfile(data.profile);await refreshSavings()}
+   else{accessToken=null;tokenStorage?.removeItem('scansave-access-v1')}
+  }catch{accessToken=null;tokenStorage?.removeItem('scansave-access-v1')}
+ }
+ paintProfile();
+}
+async function onSubmitAuth(ev){
+ ev?.preventDefault?.();
+ if(!accountOnline){accountMessage('Secure account storage is not configured. No data was submitted.',true);return}
+ const button=$('authSubmit');button.disabled=true;accountMessage('Connecting to your account…');
+ try{
+  const endpoint=authMode==='signup'?'/api/auth/signup':'/api/auth/signin';
+  const raw={email:$('authEmail').value.trim(),password:$('authPassword').value};
+  if(authMode==='signup'){
+   raw.first_name=$('authFirst').value.trim();raw.last_name=$('authLast').value.trim();
+   raw.address=getAddress('auth');
+  }
+  const r=await fetch(API+endpoint,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(raw)});
+  const data=await r.json();
+  if(!r.ok)throw Error(data.error||'AUTH_FAILED');
+  accessToken=data.token;tokenStorage?.setItem('scansave-access-v1',accessToken);
+  $('authPassword').value='';applyProfile(data.profile);
+  await refreshSavings();
+  if(returnToStore&&selected){returnToStore=false;show('store');await loadPaperCoupons()}
+  else show('account');
+ }catch(e){
+  const error=String(e.message||'').replaceAll('_',' ');
+  accountMessage(error==='INVALID CREDENTIALS'?'Email or password not recognized.':
+   error==='EMAIL ALREADY REGISTERED'?'This address may already have an account. Try Sign in.':
+   error.toLowerCase().includes('password')?'Use a password of at least 12 characters with letters and numbers.':
+   'Could not create or open your account. Check all fields and try again.',true);
+ }finally{button.disabled=!accountOnline}
+}
+async function onSaveProfile(ev){
+ ev?.preventDefault?.();if(!currentProfile)return;
+ const status=$('profileMessage');status.textContent='Saving profile…';
+ try{
+  const body={first_name:$('profileFirst').value.trim(),last_name:$('profileLast').value.trim(),address:getAddress('profile')};
+  const r=await privateAPI('/api/auth/profile',{method:'PATCH',body:JSON.stringify(body)});
+  if(!r.ok)throw Error();
+  const data=await r.json();applyProfile(data.profile);
+  status.textContent='Profile saved. Your new postal region will be applied to the next store search.';
+ }catch{status.textContent='Could not save this profile. Verify the street, city, state and five-digit ZIP.'}
+}
+async function onSignout(){
+ try{if(accessToken)await privateAPI('/api/auth/signout',{method:'POST'})}catch{}
+ accessToken=null;currentProfile=null;historyRecords=[];tokenStorage?.removeItem('scansave-access-v1');
+ $('navProfile').textContent='Account';show('home');paintProfile();
+}
+async function refreshSavings(){
+ if(!currentProfile)return;
+ try{
+  const r=await privateAPI('/api/user-purchases');
+  if(!r.ok)throw Error();
+  const data=await r.json();historyRecords=Array.isArray(data.purchases)?data.purchases:[];
+  renderSavings();
+ }catch{$('savingsStatus').textContent='Could not load your account purchase history.'}
+}
+async function migrateOldBrowserPurchases(){
+ if(!currentProfile)return;
+ $('migrationStatus').textContent='Importing earlier purchases into your account…';
+ let rows=[];try{rows=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]')}catch{}
+ let count=0;
+ for(const row of rows.slice(0,10000)){
+  try{const r=await privateAPI('/api/user-purchases',{method:'POST',body:JSON.stringify(row)});if(r.ok)count++}catch{}
+ }
+ if(count>0){localStorage.setItem('ss-old-history-imported','true');$('importOldHistory').hidden=true}
+ $('migrationStatus').textContent=count+' valid records imported; original browser backup retained.';
+ await refreshSavings();
+}
+$('modeSignUp').onclick=()=>updateMode('signup');
+$('modeSignIn').onclick=()=>updateMode('signin');
+$('authForm').onsubmit=onSubmitAuth;
+$('profileForm').onsubmit=onSaveProfile;
+$('signOut').onclick=onSignout;
+$('migrateOldHistory').onclick=migrateOldBrowserPurchases;
+async function loadPaperCoupons(){
+ if(!currentProfile||!selected)return;
+ const root=$('myPaperCoupons');root.replaceChildren();
+ try{
+  const r=await privateAPI('/api/user-coupons?store_id='+encodeURIComponent(selected.id));
+  if(!r.ok)throw Error();
+  const data=await r.json();
+  if(!data.coupons?.length){root.appendChild(e('p','disclaimer','No paper coupons saved for this store.'));return}
+  for(const coupon of data.coupons){
+   const box=e('div','coupon-row');
+   box.appendChild(e('strong','',coupon.title));
+   box.appendChild(e('p','','Source: your own paper/mail coupon · Checkout acceptance not verified'+(coupon.valid_until?' · Expires '+String(coupon.valid_until).slice(0,10):'')));
+   if(coupon.code)codeNode(coupon.code,box);
+   if(coupon.barcode_value)box.appendChild(e('p','','Scanned original barcode saved, not reissued or authorized digitally.'));
+   box.appendChild(e('p','',coupon.terms||'Use the original coupon and verify restrictions at the register.'));
+   const remove=e('button','secondary','Remove');remove.type='button';
+   remove.onclick=async()=>{if(!window.confirm('Remove this saved coupon?'))return;
+    try{const out=await privateAPI('/api/user-coupons?id='+encodeURIComponent(coupon.id),{method:'DELETE'});if(out.ok)await loadPaperCoupons()}catch{}};
+   box.appendChild(remove);root.appendChild(box);
+  }
+ }catch{root.appendChild(e('p','disclaimer','Your coupon list is temporarily unavailable.'))}
+}
+async function savePaperCoupon(ev){
+ ev?.preventDefault?.();
+ if(!selected||!currentProfile){openAccount(true);return}
+ const status=$('paperStatus');status.textContent='Saving your original coupon…';
+ const coupon={store_id:selected.id,title:$('paperTitle').value.trim(),
+  code:$('paperCode').value.trim(),barcode_value:$('paperBarcode').value.trim(),barcode_format:$('paperFormat').value||null,
+  valid_until:$('paperExpiry').value||null,discount_type:$('paperDiscountType').value,
+  discount_value:$('paperDiscountValue').value,min_spend:$('paperMinSpend').value,
+  channel:$('paperChannel').value,terms:$('paperTerms').value.trim()};
+ try{
+  const r=await privateAPI('/api/user-coupons',{method:'POST',body:JSON.stringify(coupon)});
+  if(!r.ok){const data=await r.json();throw Error(data.error||'SAVE_FAILED')}
+  status.className='status-note success';status.textContent='Saved to your account as user-provided; retailer eligibility is unverified.';
+  $('paperForm').reset();await loadPaperCoupons();
+ }catch(e){status.className='status-note error';status.textContent='Could not save coupon. Enter an exact printed code or valid linear barcode and any mandatory terms.'}
+}
+$('paperForm').onsubmit=savePaperCoupon;
+$('scanPaper').onclick=()=>startCamera('paper');
+bootAccount();
+
 $('brandHome').onclick=()=>show('home');
 $('navStores').onclick=()=>show('home');$('navSavings').onclick=()=>show('savings');
 $('navProfile').onclick=()=>openAccount(false);$('accountBack').onclick=()=>show('home');
