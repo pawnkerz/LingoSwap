@@ -32,7 +32,7 @@ const CATEGORY_TERMS={'Grocery':['groceries','supermarket','food market'],
  'Restaurants':['restaurant','dine in','sit down','food'],
  'Fast food':['fastfood','quick service','burger','takeaway'],
  'Pharmacy':['pharmacy','pharmacies','drugstore','drug store','chemists'],
- 'Fuel':['gas','gas station','petrol','fuel'],Automotive:['auto parts','car parts','car store'],
+ 'Fuel':['gas','gas station','gas stations','petrol','fuel'],Automotive:['auto parts','car parts','car store'],
  Travel:['flight','hotel','airline','vacation','resort'],Apparel:['shoes','sneakers','clothes','fashion'],
  'Toys':['toy','toys','games'],'Theme parks':['theme park','amusement park','attraction']};
 const canonical=q=>String(q||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
