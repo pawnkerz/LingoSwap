@@ -30,7 +30,7 @@ test('only known official website domains are allowed on brand cards',()=>{
 });
 test('official and external search links use HTTPS and do not invent official site domains',()=>{
  const target=d.records.find(r=>r.id==='target');
- assert.ok(d.links(target,'98338').some(l=>l.kind==='official'&&l.url.startsWith('https://target.com')));
+ assert.ok(d.links(target,'98338').some(l=>l.kind==='official'&&(new URL(l.url).hostname==='target.com'||new URL(l.url).hostname.endsWith('.target.com'))));
  assert.ok(d.links(target,'98338').every(l=>l.url.startsWith('https://')));
  const unknown=d.records.find(r=>r.source==='NSI'&&!r.domain);
  const result=d.links(unknown,'bad');
