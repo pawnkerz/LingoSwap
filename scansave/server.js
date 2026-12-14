@@ -13,6 +13,7 @@ const ORIGIN = 'https://scansave-beta.onrender.com';
 const UA = 'ScanSaveBeta/0.3 (public barcode lookup; https://scansave-beta.onrender.com)';
 const cache = new Map();
 const requestLog = new Map();
+const accountRateLog=new Map();
 const msDay = 86400000;
 let upcLastRequest=0,upcCooldownUntil=0,upcDailyCount=0,upcDayKey='';
 function limitUPCRequests(){
@@ -245,6 +246,18 @@ const server=http.createServer(async(req,res)=>{
  const host=new URL(req.url||'/', 'http://localhost');
  const origin=req.headers.origin||'';
  if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET,POST,PATCH,DELETE,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization','Vary':'Origin'});res.end();return}
+ if(host.pathname.startsWith('/api/auth/')){
+  const rawIP=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'unknown').split(',')[0].trim();
+  // Only a derived opaque key is retained in memory. No full address, email or token logged.
+  const key=require('node:crypto').createHash('sha256').update(rawIP).digest('hex');
+  const at=Date.now(),windowMs=host.pathname==='/api/auth/signup'?600000:60000,
+   limit=host.pathname==='/api/auth/signup'?5:host.pathname==='/api/auth/signin'?10:100;
+  let entry=accountRateLog.get(key+host.pathname)||{at,used:0};
+  if(at-entry.at>windowMs)entry={at,used:0};
+  entry.used++;accountRateLog.set(key+host.pathname,entry);
+  if(entry.used>limit){json(res,429,{error:'TRY_AGAIN_LATER'},origin);return}
+  if(accountRateLog.size>8000)accountRateLog.clear();
+ }
  if(await accountRoutes.handler(req,res,host,origin,json))return;
  const isDiningEvaluation=host.pathname==='/api/dining/evaluate'&&req.method==='POST';
  if(req.method!=='GET'&&!isDiningEvaluation){json(res,405,{error:'METHOD_NOT_ALLOWED'},origin);return}
