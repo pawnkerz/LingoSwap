@@ -18,7 +18,7 @@ function listBrands({q='',category='All',offset=0,limit=48}={}){
  q=String(q||'').toLocaleLowerCase().trim().slice(0,80);
  category=String(category||'All').slice(0,45);
  offset=Math.max(0,Math.min(10000,Number(offset)||0));
- limit=Math.max(1,Math.min(120,Number(limit)||48));
+ limit=Math.max(1,Math.min(2500,Number(limit)||48));
  const words=q.split(/\s+/).filter(Boolean);
  const found=records.filter(row=>(category==='All'||categoryOf(row)===category)&&
   (!words.length||words.every(word=>row.name.toLocaleLowerCase().includes(word))));
