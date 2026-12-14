@@ -11,6 +11,10 @@ on:
       - 'scansave/dining-offers.js'
       - 'scansave/dining-offers.test.js'
       - 'scansave/dining-api.test.js'
+      - 'scansave/store-discovery.js'
+      - 'scansave/store-discovery.test.js'
+      - 'scansave/brand-directory.json'
+      - 'scansave/index.html'
       - 'scansave/dining.test.js'
       - 'scansave/dining-chains.json'
       - 'scansave/stores.json'
@@ -27,5 +31,5 @@ jobs:
           node-version: '22'
       - name: Check Node API syntax
         run: node --check scansave/server.js
-      - name: Run ScanSave coupon tests
-        run: node --test scansave/server.test.js scansave/compare.test.js scansave/dining.test.js scansave/dining-offers.test.js scansave/dining-api.test.js
+      - name: Run ScanSave backend tests
+        run: node --test scansave/server.test.js scansave/compare.test.js scansave/dining.test.js scansave/dining-offers.test.js scansave/dining-api.test.js scansave/store-discovery.test.js
