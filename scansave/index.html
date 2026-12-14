@@ -158,7 +158,7 @@ details summary:after{content:"+";font-size:20px;color:#75a7eb}details[open] sum
    <div id="storeLogo"></div><div class="eyebrow" id="storeCategory"></div>
    <h1 id="storeName"></h1><p class="subtitle">Let's check the best offers available for this brand.</p>
    <button id="scanCoupons" class="primary" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5v14M7 5v14M11 5v14M14 5v14M18 5v14M21 5v14"/><path d="M2 12h20"/></svg><span id="scanButtonLabel">SCAN FOR COUPONS</span></button>
-   <p class="under-cta">No account needed · No invented checkout barcodes</p>
+   <p class="under-cta">Account required for savings · No invented checkout barcodes</p>
  </section>
  <section id="scanProgress" class="scan-progress" hidden aria-live="polite"><div>Checking supported public coupon and offer sources…</div><div class="track"><i></i></div><small id="progressHint">Verifying source status and available redemption options</small></section>
  <section id="offersContainer" class="panel" hidden aria-live="polite">
@@ -908,7 +908,7 @@ async function refreshSavings(){
  try{
   const r=await privateAPI('/api/user-purchases');
   if(!r.ok)throw Error();
-  const data=await r.json();historyRecords=Array.isArray(data.purchases)?data.purchases:[];
+  const data=await r.json();historyRecords=Array.isArray(data.purchases)?data.purchases.map(p=>({...p})):[];
   renderSavings();
  }catch{$('savingsStatus').textContent='Could not load your account purchase history.'}
 }
