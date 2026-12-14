@@ -102,3 +102,26 @@ test('cannot promote third-party offer to merchant authorized barcode via flags'
   redeemable_barcode:{format:'code_128',value:'ATTEMPT123',issued_by_merchant:true},
   verified_at:new Date().toISOString()}),false);
 });
+
+test('mainstream brands are instantly searchable before applying display pagination',()=>{
+ for(const query of ['Walmart','wal mart','Target','amazon','footlocker','Foot Locker','Nike','McDonalds','CVS','Walgreens','Kroger']){
+  const rows=d.listBrands({q:query,limit:5,offset:0}).brands;
+  assert.ok(rows.length>0,'Missing '+query);
+ }
+ for(const query of ['groceries','pharmacies','restaurants','gas stations','theme parks','toys','auto parts']){
+  assert.ok(d.listBrands({q:query,limit:5}).count>0,'Missing category synonym: '+query);
+ }
+});
+test('all directory categories, including toys and theme parks, remain accessible',()=>{
+ for(const c of ['Shopping','Grocery','Dining','Fast food','Restaurants','Coffee','Pharmacy','Electronics',
+  'Home','Apparel','Fuel','Travel','Automotive','Toys','Theme parks']){
+  assert.ok(d.listBrands({category:c}).count>0,c);
+ }
+});
+test('adapter diagnostics distinguish actual source checks from link-only and not connected',async()=>{
+ const out=await d.discoverStore({id:'walmart'},{retail:async()=>({status:'ok',offers:[]})});
+ assert.ok(out.source_adapters.some(x=>x.id==='public_merchant_feed'&&x.status==='searched'));
+ assert.ok(out.source_adapters.some(x=>x.id==='merchant_official_deals'&&x.status==='link_only'));
+ assert.ok(out.source_adapters.some(x=>x.id==='merchant_checkout_barcode'&&x.status==='not_connected'));
+ assert.equal(out.verified_checkout_offer,null);
+});
