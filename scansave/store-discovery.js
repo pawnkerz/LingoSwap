@@ -39,7 +39,7 @@ function listBrands({q='',category='All',offset=0,limit=48}={}){
 function safeBrand(row){
  if(!row)return null;
  return {id:row.id,name:row.name,category:categoryOf(row),
-  domain:row.domain||null,featured:!!row.featured,
+  domain:row.domain||null,dining_id:row.dining_id||null,featured:!!row.featured,
   source:row.source==='NSI'?'Name Suggestion Index':'Curated directory',
   has_official_domain:!!row.domain,
   offer_connection:row.dining_id?'public_restaurant_pages':row.source==='curated'?'public_deal_feed_when_supported':'directory_only'};
@@ -54,10 +54,13 @@ function validFiveZip(zip){return /^\d{5}$/.test(String(zip||''))?String(zip):''
 function links(row,zip){
  const name=row.name,domain=row.domain||'',z=validFiveZip(zip),suffix=z?' '+z:'';
  const chain=!!row.dining_id;
+ const site=officialURL(row);
  const base=[
-  {label:chain?'Official restaurant deals':'Official store website',kind:'official',url:chain&&row.deals_url?row.deals_url:officialURL(row)},
+  {label:chain?'Official restaurant deals':site?'Official store website':'Find official store website',
+   kind:site||chain?'official':'search',url:chain&&row.deals_url?row.deals_url:site||
+    'https://www.google.com/search?q='+encodeURIComponent(name+' official website')},
   {label:chain?'Rewards & app offers':'Store deals and coupons',kind:chain?'official':'search',
-   url:chain&&row.rewards_url?row.rewards_url:'https://www.google.com/search?q='+encodeURIComponent('site:'+domain+' '+name+' official deals coupons offers')},
+   url:chain&&row.rewards_url?row.rewards_url:'https://www.google.com/search?q='+encodeURIComponent((domain?'site:'+domain+' ':'')+name+' official deals coupons offers')},
   {label:'Current public coupon listings',kind:'search',url:'https://www.google.com/search?q='+encodeURIComponent(name+' coupons promo codes December 2026')},
   {label:'Coupons on RetailMeNot',kind:'search',url:'https://www.google.com/search?q='+encodeURIComponent('site:retailmenot.com '+name+' coupons')},
   {label:chain?'Combo meals & bundles':'Sales, bundles & clearance',kind:'search',
