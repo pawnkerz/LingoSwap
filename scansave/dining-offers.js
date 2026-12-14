@@ -276,6 +276,12 @@ function matchAndRank(raw,contextInput,now=new Date()){
  all.sort((a,b)=>(weight[a.eligibility]-weight[b.eligibility])||
   ((b.expected_savings_cents||0)-(a.expected_savings_cents||0))||a.title.localeCompare(b.title));
  const combos=bestCombinations(all,ctx);
+ const matchedItem=ctx.barcode.gtin&&ctx.items.find(i=>i.gtin===ctx.barcode.gtin);
+ if(matchedItem){
+  ctx.barcode={...ctx.barcode,context_type:'matched_user_entered_item',
+   is_identified:true,item_id:matchedItem.id,
+   message:"The barcode matches an item GTIN entered in this order. Restaurant menu identity and promotion eligibility remain unverified."};
+ }
  const mapped=all.find(o=>o.barcode_presentation&&ctx.has_scanned_barcode&&o.barcode_presentation.value===toText(contextInput.barcode,100));
  if(mapped){ctx.barcode={...ctx.barcode,context_type:'restaurant_issued_offer_record',
   is_identified:true,offer_id:mapped.id};}
