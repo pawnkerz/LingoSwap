@@ -32,4 +32,17 @@ jobs:
       - name: Check Node API syntax
         run: node --check scansave/server.js
       - name: Run ScanSave backend tests
-        run: node --test scansave/server.test.js scansave/compare.test.js scansave/dining.test.js scansave/dining-offers.test.js scansave/dining-api.test.js scansave/store-discovery.test.js
+        run: |
+          set +e
+          node --test scansave/server.test.js scansave/compare.test.js scansave/dining.test.js scansave/dining-offers.test.js scansave/dining-api.test.js scansave/store-discovery.test.js > scansave-test-output.txt 2>&1
+          result=$?
+          cat scansave-test-output.txt
+          exit $result
+      - name: Save test output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scansave-test-output
+          path: scansave-test-output.txt
+          if-no-files-found: ignore
+
