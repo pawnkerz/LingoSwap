@@ -4,6 +4,8 @@ const comparison=require('./compare');
 const dining=require('./dining');
 const diningOffers=require('./dining-offers');
 const storeDiscovery=require('./store-discovery');
+const account=require('./accounts');
+const accountRoutes=require('./account-routes');
 const { URL } = require('node:url');
 const PORT = Number(process.env.PORT || 10000);
 const ORIGIN = 'https://scansave-beta.onrender.com';
@@ -241,12 +243,14 @@ async function discoverPublicDeals(productName,selection){
 const server=http.createServer(async(req,res)=>{
  const host=new URL(req.url||'/', 'http://localhost');
  const origin=req.headers.origin||'';
- if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Content-Type','Vary':'Origin'});res.end();return}
+ if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET,POST,PATCH,DELETE,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization','Vary':'Origin'});res.end();return}
+ if(await accountRoutes.handler(req,res,host,origin,json))return;
  const isDiningEvaluation=host.pathname==='/api/dining/evaluate'&&req.method==='POST';
  if(req.method!=='GET'&&!isDiningEvaluation){json(res,405,{error:'METHOD_NOT_ALLOWED'},origin);return}
  if(host.pathname==='/health'){json(res,200,{ok:true,app:'ScanSave API',
  brand_directory_size:storeDiscovery.records.length,
- premium_store_flow_version:'2.0',
+ premium_store_flow_version:'3.0',
+ account:account.status(),
  verified_checkout_barcode_provider:'not_connected',
  comparison_connectors:comparison.RETAILERS.length,
  dining_chains:dining.CHAINS.length,
@@ -272,8 +276,11 @@ const server=http.createServer(async(req,res)=>{
    json(res,200,{status:'ok',...result},origin);return;
   }
   if(host.pathname==='/api/store-offers'){
+   if(!(await account.init())){json(res,503,{error:'ACCOUNT_SERVICE_UNAVAILABLE',account:account.status()},origin);return}
+   const user=await account.session(account.bearer(req.headers.authorization));
+   if(!user){json(res,401,{error:'SIGN_IN_REQUIRED'},origin);return}
    const storeId=text(host.searchParams.get('store_id')||'',90);
-   const zip=text(host.searchParams.get('zip')||'',10);
+   const zip=text(host.searchParams.get('zip')||user.address.postal_code,10);
    const productURL=text(host.searchParams.get('product_url')||'',1800);
    const selected=storeDiscovery.records.find(s=>s.id===storeId);
    if(!selected){json(res,404,{error:'STORE_NOT_FOUND'},origin);return}
@@ -293,7 +300,37 @@ const server=http.createServer(async(req,res)=>{
       retail:discoverPublicDeals,
       product:productURL?couponOffers:null
     }));
-   json(res,200,result,origin);return;
+   // Personalized coupons are always queried only for the authenticated user.
+   // Public cached responses must never contain user coupons or addresses.
+   const own=await account.listCoupons(user.id,storeId);
+   const myCoupons=own.filter(x=>!x.valid_until||String(x.valid_until).slice(0,10)>=new Date().toISOString().slice(0,10))
+    .map(x=>({
+     id:x.id,store_id:storeId,title:x.title,code:x.code||null,
+     code_origin:'user',source_type:'user_added',source:'Customer-provided paper/mail coupon',
+     source_checked_at:x.created_at,eligibility:'unverified',
+     expires_at:x.valid_until||null,terms:x.terms||'Present original physical coupon and verify with cashier.',
+     channel:x.channel||'unknown',min_spend:x.min_spend||null,
+     discount_type:x.discount_type,discount_value:x.discount_value,
+     location_zip:x.store_zip||null,checkout_confirmed:false,auto_applied:false,
+     redemption:{type:x.code?'code':'original_paper_coupon',
+      code:x.code||null,barcode:null,message:'Customer supplied this coupon. Retailer approval and redemption were not verified.'}
+    }));
+   const enriched={
+    ...result,
+    offers:[...result.offers,...myCoupons],
+    best_discovered_offer:result.best_discovered_offer||myCoupons[0]||null,
+    user_coupons_count:myCoupons.length,
+    location_context:{source:host.searchParams.has('zip')?'optional_override':'saved_profile',postal_code:zip,
+     state:user.address.state,city:user.address.city,
+     branch_verified:false,tax_rate_verified:false,geocoding_available:false},
+    source_adapters:result.source_adapters||[],
+    saved_address_applied:true,
+    verified_usable_count:result.verified_usable_count||0,
+    store_specific_barcode_available:false
+   };
+   enriched.source_adapters.push({id:'paper_coupons',status:'searched',checked_at:new Date().toISOString(),
+    result_count:myCoupons.length,method:'private_account_db',reason:'User-supplied coupons, never presumed redeemable'});
+   json(res,200,enriched,origin);return;
   }
   if(isDiningEvaluation){
    if(!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json')){
@@ -373,5 +410,5 @@ const server=http.createServer(async(req,res)=>{
   const [result,other]=await Promise.all([couponOffers(host.searchParams.get('product_url')||''),discoverPublicDeals(host.searchParams.get('q')||'',host.searchParams.get('stores')||host.searchParams.get('store')||'all')]);json(res,200,{...result,related_deals:other.offers,related_deal_feed_status:other.status},origin);
  }catch(e){json(res,503,{error:'DATA_SOURCES_UNAVAILABLE'},origin)}
 });
-if(require.main===module){server.listen(PORT,'0.0.0.0',()=>console.log('ScanSave API listening on '+PORT))}
+if(require.main===module){account.init().then(()=>server.listen(PORT,'0.0.0.0',()=>console.log('ScanSave API listening on '+PORT)))}
 module.exports={server,normalizeSovrn,parseRetailerURL,couponOffers,STORE_DIRECTORY,normalizePublicDeals,comparison,dining,diningOffers,storeDiscovery};
