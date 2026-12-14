@@ -64,7 +64,7 @@ test('code is presented only as sourced and never as auto-applied without retail
  assert.equal(r.checkout_confirmed,false);
 });
 test('restaurant-issued barcode can be recognized only from an exact source record',()=>{
- const o=offer('D','retailer_offer',{barcode_presentation:{format:'code_128',value:'DYNAMIC123',issued_by_restaurant:true}});
+ const o=offer('D','retailer_offer',{source:'authorized_restaurant_api',barcode_presentation:{format:'code_128',value:'DYNAMIC123',issued_by_restaurant:true}});
  const r=e.matchAndRank([o],context({barcode:'DYNAMIC123',barcode_format:'code_128'}),new Date(TODAY));
  assert.equal(r.order_context.barcode.is_identified,true);
  assert.equal(r.order_context.barcode.offer_id,'D');
@@ -95,4 +95,39 @@ test('unknown location and membership never become passed conditions',()=>{
  const r=e.matchAndRank([offer('A','retailer_offer')],context({zip:'',store_id:'',membership:null}),new Date(TODAY));
  assert.equal(r.ranked_offers[0].eligibility,'needs_verification');
  assert.equal(r.best_combination,null);
+});
+
+test('unverified public offers cannot spoof a presentable restaurant barcode',()=>{
+ const publicOffer={id:'z',title:'Deal with barcode',source:'public_merchant_feed',chain_id:'wendys',
+  rules_complete:true,verified_at:TODAY,
+  barcode_presentation:{format:'code_128',value:'UNAUTH-CODE',issued_by_restaurant:true}};
+ const r=e.matchAndRank([publicOffer],context({barcode:'UNAUTH-CODE',barcode_format:'code_128'}),new Date(TODAY));
+ assert.equal(r.ranked_offers[0].barcode_presentation,null);
+ assert.equal(r.order_context.barcode.is_identified,false);
+});
+test('item-scoped percent discounts do not discount unrelated cart lines',()=>{
+ const scoped=offer('scope','retailer_offer',{rules:{item_ids:['combo']},discount:{type:'percent',amount:20}});
+ const ctx=context({subtotal:50,items:[{id:'combo',name:'Combo',unit_price:20,quantity:1},{id:'fries',name:'Fries',unit_price:30,quantity:1}]});
+ const r=e.matchAndRank([scoped],ctx,new Date(TODAY));
+ assert.equal(r.best_combination.estimated_savings_cents,400);
+ assert.equal(r.best_combination.final_estimated_subtotal_cents,4600);
+});
+test('bundle saving uses only item-scoped prices and requires priced items',()=>{
+ const scoped=offer('bundle','meal_bundle',{rules:{item_ids:['combo']},discount:{type:'bundle_fixed',bundle_price:15}});
+ const c=context({subtotal:50,items:[{id:'combo',name:'Combo',unit_price:20,quantity:1},{id:'fries',name:'Fries',unit_price:30,quantity:1}]});
+ const r=e.matchAndRank([scoped],c,new Date(TODAY));
+ assert.equal(r.best_combination.estimated_savings_cents,500);
+});
+test('stale source date makes apparent deal unverified',()=>{
+ const o=offer('stale','retailer_offer',{verified_at:'2026-10-01T00:00:00.000Z'});
+ const r=e.matchAndRank([o],context(),new Date(TODAY));
+ assert.equal(r.ranked_offers[0].eligibility,'needs_verification');
+ assert.equal(r.best_combination,null);
+});
+test('absolute expiration hour is checked when source provides a full timestamp',()=>{
+ const o=offer('time','retailer_offer',{rules:{valid_until:'2026-12-13T09:00:00-08:00'}});
+ const expired=context({order_at_iso:'2026-12-13T17:45:00.000Z',local_datetime:'2026-12-13T09:45'});
+ const r=e.matchAndRank([o],expired,new Date(TODAY));
+ assert.equal(r.ranked_offers[0].eligibility,'ineligible');
+ assert.ok(r.ranked_offers[0].failure_reasons.some(x=>x.includes('expired')));
 });
