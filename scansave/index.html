@@ -296,6 +296,9 @@ const spotlightOrder=new Map(SPOTLIGHT.map((name,i)=>[name.toLowerCase(),i]));
 const $=id=>document.getElementById(id);
 let brands=FEATURED_BRANDS.slice(),activeCategory='All',query='',visibleLimit=48,selected=null,searchSerial=0,lastOfferResponse=null;
 let currentView='home',cameraStream=null,cameraControls=null,frameHandle=0,detecting=false,cameraPurpose='product';
+const tokenStorage=typeof sessionStorage!=='undefined'?sessionStorage:null;
+let accessToken=tokenStorage?.getItem('scansave-access-v1')||null,currentProfile=null,
+ accountOnline=false,authMode='signup',returnToStore=false,historyRecords=[],fullIndexLoaded=false;
 const HISTORY_KEY='ss-purchases-v1';
 const CATEGORY_ALIAS={'Pharmacy & beauty':'Pharmacy','Clothing':'Apparel','Auto':'Automotive','Home & hardware':'Home'};
 FEATURED_BRANDS.forEach(b=>{b.category=CATEGORY_ALIAS[b.category]||b.category});
@@ -315,11 +318,14 @@ function logoNode(store,large){
 }
 function show(view){
  currentView=view;
- for(const v of ['home','store','savings'])$(v==='home'?'homeView':v==='store'?'storeView':'savingsView').hidden=v!==view;
- $('navStores').classList.toggle('active',view!=='savings');
+ if(view==='savings'&&!currentProfile){return openAccount(true)}
+ for(const v of ['home','store','savings','account'])$(v==='home'?'homeView':v==='store'?'storeView':v==='savings'?'savingsView':'accountView').hidden=v!==view;
+ $('navStores').classList.toggle('active',view==='home'||view==='store');
  $('navSavings').classList.toggle('active',view==='savings');
+ $('navProfile').classList.toggle('active',view==='account');
  window.scrollTo({top:0,behavior:'instant'});
- if(view==='savings')renderSavings();
+ if(view==='savings')refreshSavings();
+ if(view==='account')paintProfile();
 }
 function categories(){
  const bar=$('categoryBar');bar.replaceChildren();
@@ -347,8 +353,8 @@ function renderDirectory(){
  $('directoryCount').textContent=subset.length.toLocaleString()+' of '+brands.length.toLocaleString()+' brands';
  $('directoryHeading').textContent=query?'Matching stores':activeCategory==='All'?'Explore stores':activeCategory+' brands';
  $('brandEmpty').hidden=subset.length>0;
- $('loadMore').hidden=visibleLimit>=subset.length;
- for(const item of subset.slice(0,visibleLimit)){
+ $('loadMore').hidden=!!query||visibleLimit>=subset.length;
+ for(const item of (query?subset:subset.slice(0,visibleLimit))){
   const button=document.createElement('button');button.type='button';button.className='brand-card';button.title=item.name;
   button.setAttribute('aria-label','Open '+item.name+' offers');
   button.appendChild(logoNode(item,false));
@@ -490,6 +496,8 @@ function renderOffers(data){
 }
 async function scanStore(){
  if(!selected)return;
+ if(!currentProfile){return openAccount(true)}
+ if(!accountOnline){$('offersContainer').hidden=false;$('bestOffer').replaceChildren(noticeBest('Account service unavailable','Account storage is not currently connected. ScanSave will not collect a password or save a profile locally.'));return}
  const token=++searchSerial,button=$('scanCoupons');
  button.disabled=true;$('scanButtonLabel').textContent='SCANNING SOURCES…';$('scanProgress').hidden=false;$('offersContainer').hidden=true;
  const zip=$('storeZip').value.trim();
@@ -499,7 +507,7 @@ async function scanStore(){
  const productURL=$('productURL').value.trim();if(productURL)params.set('product_url',productURL);
  const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),20000);
  try{
-  const response=await fetch(API+'/api/store-offers?'+params.toString(),{signal:ctl.signal,headers:{Accept:'application/json'}});
+  const response=await fetch(API+'/api/store-offers?'+params.toString(),{signal:ctl.signal,headers:authHeaders(),method:'GET'});
   if(!response.ok)throw Error('Coupon service unavailable ('+response.status+')');
   const data=await response.json();
   if(token!==searchSerial)return;
@@ -523,25 +531,28 @@ function parseMoney(input){
  if(!/^\d{1,5}(\.\d{1,2})?$/.test(v))return null;
  const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=50000?Math.round(n*100):null;
 }
-function getHistory(){try{const h=JSON.parse(localStorage.getItem(HISTORY_KEY)||'[]');return Array.isArray(h)?h.filter(x=>x&&typeof x.id==='string'&&Number.isFinite(Number(x.before))&&Number.isFinite(Number(x.after))):[]}catch{return []}}
+function getHistory(){return historyRecords.slice()}
 function localDate(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function recordReceipt(){
+async function recordReceipt(){
  if(!selected)return;
+ if(!currentProfile){openAccount(true);return}
  const before=parseMoney($('regularAmount').value),paid=parseMoney($('paidAmount').value),box=$('receiptStatus');
  box.className='status-note';
  if(before===null||paid===null||before===0||paid>before){box.classList.add('error');box.textContent='Enter valid receipt subtotals. Actual paid cannot exceed the regular price.';return}
  if(!$('receiptConfirmed').checked){box.classList.add('error');box.textContent='Confirm that you completed the purchase and checked the receipt.';return}
- const records=getHistory();
  const saved=(before-paid)/100;
- const row={id:localDate()+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,10),date:localDate(),before:before/100,after:paid/100,saved,quantity:1,
-  stores:selected.name,category:['Dining','Restaurants','Fast food','Coffee'].includes(selected.category)?'food':'shopping',description:selected.name};
- records.push(row);
- try{localStorage.setItem(HISTORY_KEY,JSON.stringify(records))}catch{box.textContent='Local storage is full; purchase was not recorded.';box.classList.add('error');return}
- box.classList.add('success');box.textContent=fmtMoney(saved)+' in completed savings recorded for '+selected.name+'.';
+ const row={id:localDate()+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,10),date:localDate(),before:before/100,after:paid/100,
+  stores:selected.name,store_id:selected.id,category:['Dining','Restaurants','Fast food','Coffee'].includes(selected.category)?'food':'shopping'};
+ try{
+  const res=await privateAPI('/api/user-purchases',{method:'POST',body:JSON.stringify(row)});
+  if(!res.ok)throw Error('SAVE_FAILED');
+  historyRecords.unshift({...row,saved});
+  box.classList.add('success');box.textContent=fmtMoney(saved)+' in completed savings saved securely for '+selected.name+'.';
+ }catch{box.textContent='Account purchase storage was unavailable; nothing was counted.';box.classList.add('error');return}
  $('regularAmount').value='';$('paidAmount').value='';$('receiptConfirmed').checked=false;
 }
 function renderSavings(){
- const all=getHistory(),year=String(new Date().getFullYear());
+ const all=historyRecords.slice(),year=String(new Date().getFullYear());
  const sum=all.reduce((t,r)=>{t.before+=Math.round(Number(r.before)*100)||0;t.after+=Math.round(Number(r.after)*100)||0;return t},{before:0,after:0});
  const annual=all.filter(x=>x.date&&x.date.slice(0,4)===year).reduce((t,r)=>t+((Math.round(Number(r.before)*100)||0)-(Math.round(Number(r.after)*100)||0)),0);
  $('lifetimeSaved').textContent=fmtMoney((sum.before-sum.after)/100);
@@ -557,17 +568,18 @@ function renderSavings(){
   left.appendChild(e('small','',row.date+' · Regular '+fmtMoney(row.before)+' · Paid '+fmtMoney(row.after)));
   right.appendChild(e('div','save','+'+fmtMoney(Math.max(0,Number(row.before)-Number(row.after)))));
   const rem=e('button','','Remove');rem.type='button';
-  rem.onclick=()=>{
-   if(!window.confirm('Remove this purchase from local savings history?'))return;
-   const next=getHistory().filter(x=>x.id!==row.id);
-   try{localStorage.setItem(HISTORY_KEY,JSON.stringify(next));renderSavings()}catch{$('savingsStatus').textContent='Could not update browser storage.'}
+  rem.onclick=async()=>{
+   if(!window.confirm('Remove this purchase from your account history?'))return;
+   try{const res=await privateAPI('/api/user-purchases?id='+encodeURIComponent(row.id),{method:'DELETE'});
+    if(!res.ok)throw Error();historyRecords=historyRecords.filter(x=>x.id!==row.id);renderSavings()
+   }catch{$('savingsStatus').textContent='Could not update account history.'}
   };
   right.appendChild(rem);div.appendChild(left);div.appendChild(right);history.appendChild(div);
  }
  if(all.length>50)history.appendChild(e('p','disclaimer','Showing the most recent 50 purchases; all recorded purchases contribute to totals.'));
 }
 function downloadHistory(){
- const body=JSON.stringify({schema:'ScanSave-purchases-v1',exported:new Date().toISOString(),purchases:getHistory()},null,2);
+ const body=JSON.stringify({schema:'ScanSave-purchases-v1',exported:new Date().toISOString(),purchases:historyRecords},null,2);
  try{
   const url=URL.createObjectURL(new Blob([body],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='scansave-savings-'+localDate()+'.json';
@@ -576,21 +588,19 @@ function downloadHistory(){
  }catch{$('savingsStatus').textContent='Could not download a backup.'}
 }
 async function restoreHistory(file){
+ if(!currentProfile){openAccount(true);return}
  try{
-  if(!file||file.size>2e6)throw Error('Invalid file size');
+  if(!file||file.size>2e6)throw Error('Invalid backup file size');
   const data=JSON.parse(await file.text());
-  if(data.schema!=='ScanSave-purchases-v1'||!Array.isArray(data.purchases))throw Error('Invalid backup format');
-  const byId=new Map(getHistory().map(x=>[x.id,x]));
+  if(data.schema!=='ScanSave-purchases-v1'||!Array.isArray(data.purchases)||data.purchases.length>10000)throw Error('Invalid backup');
+  let completed=0;
   for(const row of data.purchases){
-   if(!row||typeof row.id!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(row.date||''))continue;
    const before=parseMoney(String(row.before)),after=parseMoney(String(row.after));
-   if(before===null||after===null||after>before)continue;
-   if(!byId.has(row.id))byId.set(row.id,{id:row.id,date:row.date,before:before/100,after:after/100,
-    saved:(before-after)/100,stores:String(row.stores||'Purchase').slice(0,120),category:row.category==='food'?'food':'shopping',quantity:1});
+   if(before===null||after===null||after>before||!/\d{4}-\d{2}-\d{2}/.test(row.date||''))continue;
+   try{const r=await privateAPI('/api/user-purchases',{method:'POST',body:JSON.stringify(row)});if(r.ok)completed++}catch{}
   }
-  localStorage.setItem(HISTORY_KEY,JSON.stringify([...byId.values()]));
-  $('savingsStatus').textContent='Savings history restored; duplicate records skipped.';renderSavings();
- }catch{$('savingsStatus').textContent='Could not restore that savings backup.'}
+  await refreshSavings();$('savingsStatus').textContent=completed+' records processed; existing IDs were not duplicated.';
+ }catch{$('savingsStatus').textContent='Could not import this backup securely.'}
 }
 async function compareBarcode(){
  const input=$('productBarcode').value.trim(),status=$('compareOutput');
@@ -690,6 +700,7 @@ async function startCamera(purpose){
 }
 $('brandHome').onclick=()=>show('home');
 $('navStores').onclick=()=>show('home');$('navSavings').onclick=()=>show('savings');
+$('navProfile').onclick=()=>openAccount(false);$('accountBack').onclick=()=>show('home');
 $('backStores').onclick=()=>show('home');
 $('brandSearch').oninput=ev=>{query=ev.target.value;visibleLimit=48;$('clearSearch').hidden=!query;renderDirectory()};
 $('clearSearch').onclick=()=>{$('brandSearch').value='';query='';visibleLimit=48;$('clearSearch').hidden=true;renderDirectory();$('brandSearch').focus()};
@@ -755,7 +766,7 @@ categories();renderDirectory();
   const data=await res.json();
   if(data.status==='ok'&&Array.isArray(data.brands)&&data.brands.length>=1000){
    const valid=data.brands.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string'&&typeof x.category==='string');
-   if(valid.length>=1000){brands=valid;renderDirectory()}
+   if(valid.length>=1000){brands=valid;fullIndexLoaded=true;renderDirectory()}
   }
  }catch{
   $('directoryInfo').textContent='The extended directory is temporarily unavailable. Featured brands remain accessible; some offer checks may not complete.';
