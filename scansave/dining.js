@@ -46,16 +46,6 @@ function allowedOfficialLink(url,chain){
  const u=safeHttp(url);
  return !!(u&&(u.hostname===chain.domain||u.hostname.endsWith('.'+chain.domain)));
 }
-function validateRestaurantQR(raw,chain){
- const value=text(raw,1200);
- const url=safeHttp(value);
- if(!url)return {kind:'text',trusted:false,summary:value.slice(0,160),url:null};
- const trusted=chain?allowedOfficialLink(url.href,chain):CHAINS.some(c=>allowedOfficialLink(url.href,c));
- return {
-  kind:'url',trusted,summary:trusted?'Recognized official restaurant domain':'Unverified external URL. Do not enter payment or login details based on this scan.',
-  url:trusted?url.href:null,domain:text(url.hostname,100)
- };
-}
 async function requestText(url,accept='text/html',timeout=5800,maxBytes=480000){
  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),timeout);
  try{
@@ -178,7 +168,7 @@ function searchLinks(chain,menu,zip){
   {label:'See delivery and pickup promotions',source_kind:'external_search',url:'https://www.google.com/search?q='+encodeURIComponent(chain.name+' '+q+' pickup delivery promotion')}
  ];
 }
-async function discover({chainId,menu='',zip='',scan=''}) {
+async function discover({chainId,menu='',zip=''}) {
  const chain=chainFor(chainId);if(!chain)return {status:'chain_not_found',offers:[],links:[],verified_usable_count:0};
  const [official,publicDeals]=await Promise.all([officialPromotions(chain),publicPromotions(chain,menu)]);
  const offers=[...official.offers,...publicDeals.offers];
@@ -186,7 +176,6 @@ async function discover({chainId,menu='',zip='',scan=''}) {
   status:'ok',chain,query:text(menu,100),zip:validZip(zip),
   checked_at:new Date().toISOString(),
   official_check_status:official.status,public_feed_status:publicDeals.status,
-  scan:scan?validateRestaurantQR(scan,chain):null,
   offers,links:searchLinks(chain,menu,zip),
   verified_usable_count:0,
   interpretation:'No offer has been confirmed redeemable for your specific account, menu item, restaurant location and checkout. Official advertised offers and public leads require verification.',
@@ -198,5 +187,5 @@ async function discover({chainId,menu='',zip='',scan=''}) {
   ]
  };
 }
-module.exports={CHAINS,allChains,chainFor,validZip,validateRestaurantQR,stripMarkup,
+module.exports={CHAINS,allChains,chainFor,validZip,stripMarkup,
  extractOfficialPromotions,normalizePublicDeals,searchLinks,discover,allowedOfficialLink};
