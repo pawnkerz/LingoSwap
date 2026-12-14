@@ -323,7 +323,7 @@ const server=http.createServer(async(req,res)=>{
     location_context:{source:host.searchParams.has('zip')?'optional_override':'saved_profile',postal_code:zip,
      state:user.address.state,city:user.address.city,
      branch_verified:false,tax_rate_verified:false,geocoding_available:false},
-    source_adapters:result.source_adapters||[],
+    source_adapters:Array.isArray(result.source_adapters)?result.source_adapters.slice():[],
     saved_address_applied:true,
     verified_usable_count:result.verified_usable_count||0,
     store_specific_barcode_available:false
