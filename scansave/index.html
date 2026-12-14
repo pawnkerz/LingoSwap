@@ -174,6 +174,11 @@ details summary:after{content:"+";font-size:20px;color:#75a7eb}details[open] sum
    <div class="field"><label for="storeZip">ZIP code</label><input id="storeZip" inputmode="numeric" autocomplete="postal-code" maxlength="5" placeholder="e.g., 98338"></div>
    <div class="field"><label for="productURL">Exact product page (optional)</label><input id="productURL" type="url" placeholder="https://store.com/product/…"></div>
   </div>
+  <div class="form-grid">
+    <div class="field"><label for="retailSubtotal">Cart subtotal before tax (optional)</label><input id="retailSubtotal" min="0" step="0.01" type="number" inputmode="decimal" placeholder="e.g., 40.00"></div>
+    <div class="field"><label for="retailChannel">Order channel</label><select id="retailChannel"><option value="">Not specified</option><option value="in_store">In store</option><option value="online">Online</option><option value="pickup">Pickup</option><option value="delivery">Delivery</option><option value="drive_thru">Drive through</option></select></div>
+    <div class="field"><label for="retailMembership">Loyalty member?</label><select id="retailMembership"><option value="">Unknown</option><option value="yes">Yes</option><option value="no">No</option></select></div>
+  </div>
   <div class="field"><label for="productBarcode">Product UPC / EAN barcode (optional)</label><input id="productBarcode" inputmode="numeric" placeholder="Scan or enter an 8–14 digit barcode" maxlength="14"></div>
   <div class="inline-actions"><button id="openCamera" class="secondary" type="button">▥ Scan product barcode</button><button id="compareProduct" class="secondary" type="button">Compare reported prices</button></div>
   <div id="compareOutput" class="status-note"></div>
@@ -413,6 +418,7 @@ function chooseStore(store){
  $('scanProgress').hidden=true;$('offersContainer').hidden=true;
  $('advancedDetails').open=false;$('receiptDetails').open=false;$('sourceDetails').open=false;
  $('productURL').value='';$('productBarcode').value='';$('compareOutput').textContent='';
+ $('retailSubtotal').value='';$('retailChannel').value='';$('retailMembership').value='';
  $('regularAmount').value='';$('paidAmount').value='';$('receiptConfirmed').checked=false;$('receiptStatus').textContent='';
  show('store');
 }
@@ -498,6 +504,16 @@ function renderOffers(data){
  $('offersContainer').hidden=false;$('scanTime').textContent='Checked '+new Date(data.checked_at).toLocaleString();
  renderBest(data);
  const other=$('otherOffers');other.replaceChildren();
+ if(data.matching?.best_combination){
+  const combo=data.matching.best_combination;
+  const card=e('div','coupon-row');
+  card.appendChild(e('strong','','Best source-rule combination: '+combo.titles.join(' + ')));
+  card.appendChild(e('p','','Estimated savings: '+fmtMoney(combo.estimated_savings_cents/100)+
+   ' · Estimated pre-tax total: '+fmtMoney(combo.estimated_final_subtotal_cents/100)+
+   '. Eligibility still requires checkout confirmation.'));
+  other.appendChild(card);
+ }
+
  if(items.length>1){
   other.appendChild(e('div','source-title','Other leads to check ('+(items.length-1)+')'));
   const list=e('div','coupon-list');
@@ -542,6 +558,14 @@ function renderOffers(data){
   node.appendChild(e('p','',row.checked_at?'Checked '+new Date(row.checked_at).toLocaleString()+' · '+(row.result_count||0)+' result(s)':'Not searched'));
   diagnostics.appendChild(node);
  }
+ if(data.matching){
+  diagnostics.appendChild(e('strong','','Stacking and eligibility'));
+  diagnostics.appendChild(e('p','disclaimer',data.matching.explanation||'No checkout verification connected.'));
+  for(const item of (data.matching.incompatible_or_unverified||[]).slice(0,25)){
+   diagnostics.appendChild(e('p','disclaimer',item.title+' — '+item.status.replaceAll('_',' ')+
+    ': '+(item.reasons||[]).join('; ')));
+  }
+ }
  diagnostics.appendChild(e('p','disclaimer',data.warning||'Confirm eligibility at the merchant checkout.'));
  diagnostics.appendChild(e('p','disclaimer','The directory lists brands and official links, but most entries have no connected live offer feed. Searches of third-party sites are available as outbound links and are not claimed to have been automatically checked.'));
 }
@@ -556,6 +580,12 @@ async function scanStore(){
  const params=new URLSearchParams({store_id:selected.id});
  if(zip)params.set('zip',zip);
  const productURL=$('productURL').value.trim();if(productURL)params.set('product_url',productURL);
+ const subtotal=$('retailSubtotal').value.trim();
+ if(subtotal){if(parseMoney(subtotal)===null){$('scanProgress').hidden=true;button.disabled=false;
+  $('scanButtonLabel').textContent='SCAN FOR COUPONS';window.alert('Enter a valid pre-tax subtotal.');return}
+  params.set('subtotal',subtotal)}
+ if($('retailChannel').value)params.set('channel',$('retailChannel').value);
+ if($('retailMembership').value)params.set('membership',$('retailMembership').value);
  const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),20000);
  try{
   const response=await fetch(API+'/api/store-offers?'+params.toString(),{signal:ctl.signal,headers:authHeaders(),method:'GET'});
