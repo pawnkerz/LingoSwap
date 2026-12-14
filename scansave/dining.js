@@ -169,7 +169,7 @@ function searchLinks(chain,menu,zip){
  const q=text(menu,75),loc=validZip(zip),where=loc?' '+loc:'';
  const site='site:'+chain.domain+' ';
  return [
-  {label:'Official deals & promotions',source_kind:'official',url:chain.deals_url},
+  {label:(new URL(chain.deals_url).pathname==='/'?'Official restaurant site — check deals':'Official deals & promotions'),source_kind:'official',url:chain.deals_url},
   {label:'Rewards and app-only offers',source_kind:'official',url:chain.rewards_url},
   {label:'Search official site for menu item',source_kind:'external_search',url:'https://www.google.com/search?q='+encodeURIComponent(site+(q||chain.name)+' offers deals coupons')},
   {label:'Compare restaurant coupon & promo-code listings',source_kind:'external_search',url:'https://www.google.com/search?q='+encodeURIComponent(chain.name+' '+q+' current coupon promo code')},
