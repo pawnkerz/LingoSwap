@@ -6,6 +6,7 @@ const diningOffers=require('./dining-offers');
 const storeDiscovery=require('./store-discovery');
 const account=require('./accounts');
 const accountRoutes=require('./account-routes');
+const offerRules=require('./offer-rules');
 const { URL } = require('node:url');
 const PORT = Number(process.env.PORT || 10000);
 const ORIGIN = 'https://scansave-beta.onrender.com';
@@ -311,7 +312,11 @@ const server=http.createServer(async(req,res)=>{
      expires_at:x.valid_until||null,terms:x.terms||'Present original physical coupon and verify with cashier.',
      channel:x.channel||'unknown',min_spend:x.min_spend||null,
      discount_type:x.discount_type,discount_value:x.discount_value,
-     location_zip:x.store_zip||null,checkout_confirmed:false,auto_applied:false,
+     location_zip:x.store_zip||null,
+     rules_complete:false,rules:{minimum_spend:x.min_spend||null,
+      channels:x.channel&&x.channel!=='unknown'&&x.channel!=='any'?[x.channel]:[],
+      zips:x.store_zip?[x.store_zip]:[],one_per_order:true,stack_with:[]},
+     checkout_confirmed:false,auto_applied:false,
      redemption:{type:x.code?'code':'original_paper_coupon',
       code:x.code||null,barcode:null,message:'Customer supplied this coupon. Retailer approval and redemption were not verified.'}
     }));
@@ -330,6 +335,13 @@ const server=http.createServer(async(req,res)=>{
    };
    enriched.source_adapters.push({id:'paper_coupons',status:'searched',checked_at:new Date().toISOString(),
     result_count:myCoupons.length,method:'private_account_db',reason:'User-supplied coupons, never presumed redeemable'});
+   const subtotal=host.searchParams.get('subtotal')||null;
+   const channel=host.searchParams.get('channel')||null;
+   const member=host.searchParams.get('membership');
+   enriched.matching=offerRules.rank(enriched.offers,{
+    store_id:storeId,zip,state:user.address.state,subtotal,channel,
+    membership:member==='yes'?true:member==='no'?false:null
+   });
    json(res,200,enriched,origin);return;
   }
   if(isDiningEvaluation){
