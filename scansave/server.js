@@ -1,6 +1,7 @@
 'use strict';
 const http = require('node:http');
 const comparison=require('./compare');
+const dining=require('./dining');
 const { URL } = require('node:url');
 const PORT = Number(process.env.PORT || 10000);
 const ORIGIN = 'https://scansave-beta.onrender.com';
@@ -242,16 +243,34 @@ const server=http.createServer(async(req,res)=>{
  if(req.method!=='GET'){json(res,405,{error:'METHOD_NOT_ALLOWED'},origin);return}
  if(host.pathname==='/health'){json(res,200,{ok:true,app:'ScanSave API',
  comparison_connectors:comparison.RETAILERS.length,
+ dining_chains:dining.CHAINS.length,
+ dining_mode:'fast_food_beta',
+ dining_offer_verification:'official_public_pages_and_separate_unverified_leads',
  comparison_price_sources:['Open Prices','UPCitemdb'],
  retailer_product_page_reader:'robots-respecting structured data, requires exact barcode',coupon_provider_configured:!!(process.env.SOVRN_SECRET_KEY&&process.env.SOVRN_SITE_API_KEY),
  coupon_provider:'Sovrn product promo codes',coupon_source_status:(process.env.SOVRN_SECRET_KEY&&process.env.SOVRN_SITE_API_KEY)?'configured':'approval_or_keys_required',
  supported_retailer_urls:SUPPORTED_HOSTS.length,price_sources:['UPCitemdb','Open Prices']},origin);return}
- if(!['/api/lookup','/api/offers','/api/compare','/api/retailer-page'].includes(host.pathname)){json(res,404,{error:'NOT_FOUND'},origin);return}
+ if(!['/api/lookup','/api/offers','/api/compare','/api/retailer-page','/api/dining/chains','/api/dining/search'].includes(host.pathname)){json(res,404,{error:'NOT_FOUND'},origin);return}
  const ip=String(req.headers['x-forwarded-for']||req.socket.remoteAddress||'anonymous').split(',')[0].trim();
  const t=Date.now();let record=requestLog.get(ip)||{t,used:0};if(t-record.t>60000)record={t,used:0};record.used++;requestLog.set(ip,record);
  if(record.used>20){json(res,429,{error:'RATE_LIMITED'},origin);return}
  if(requestLog.size>10000)requestLog.clear();
  try{
+  if(host.pathname==='/api/dining/chains'){
+   const q=text(host.searchParams.get('q')||'',100),category=text(host.searchParams.get('category')||'all',45);
+   const chains=dining.allChains(q,category);
+   json(res,200,{status:'ok',phase:'fast_food',count:chains.length,
+    chains,restaurant_expansion:'planned',checked_at:new Date().toISOString()},origin);return;
+  }
+  if(host.pathname==='/api/dining/search'){
+   const chainId=text(host.searchParams.get('chain')||'',90),
+    menu=text(host.searchParams.get('menu')||'',100),
+    zip=text(host.searchParams.get('zip')||'',15),
+    scan=text(host.searchParams.get('scan')||'',1200);
+   if(!chainId){json(res,400,{error:'CHAIN_REQUIRED'},origin);return}
+   const result=await dining.discover({chainId,menu,zip,scan});
+   json(res,result.status==='chain_not_found'?404:200,result,origin);return;
+  }
   if(host.pathname==='/api/compare'){
    const code=host.searchParams.get('code')||'';
    if(!codeOK(code)){json(res,400,{error:'INVALID_BARCODE'},origin);return}
@@ -281,4 +300,4 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){json(res,503,{error:'DATA_SOURCES_UNAVAILABLE'},origin)}
 });
 if(require.main===module){server.listen(PORT,'0.0.0.0',()=>console.log('ScanSave API listening on '+PORT))}
-module.exports={server,normalizeSovrn,parseRetailerURL,couponOffers,STORE_DIRECTORY,normalizePublicDeals,comparison};
+module.exports={server,normalizeSovrn,parseRetailerURL,couponOffers,STORE_DIRECTORY,normalizePublicDeals,comparison,dining};
