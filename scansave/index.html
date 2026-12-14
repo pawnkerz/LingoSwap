@@ -48,7 +48,7 @@ body.app-ready .app-pages{display:block}
 .page-intro{padding:8px 3px 18px}.page-intro h1{margin:5px 0;font-size:clamp(32px,6vw,52px);line-height:1.05;letter-spacing:-.055em;font-weight:950}
 .page-intro h1 em{font-style:normal;color:#4a9418}.page-intro p{font-size:14px;line-height:1.55;color:#576a4e;margin:8px 0}
 .page-intro .eyebrow{background:#eaffd5;color:#306220}
-.bottom-nav{display:none}body.app-ready .bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:90;background:#0c100a;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;padding:8px max(env(safe-area-inset-right),6px) calc(9px + env(safe-area-inset-bottom)) max(env(safe-area-inset-left),6px);box-shadow:0 -5px 25px #11201533}
+.bottom-nav{display:none}body.app-ready .bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:90;background:#0c100a;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;padding:8px max(env(safe-area-inset-right),6px) calc(9px + env(safe-area-inset-bottom)) max(env(safe-area-inset-left),6px);box-shadow:0 -5px 25px #11201533}
 .bottom-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border:0;border-radius:11px;background:transparent;color:#afc6a3;font-size:11px;font-weight:850}
 .bottom-nav button.active{color:#b8ff38;background:#273d16}.nav-symbol{font-size:26px;font-weight:900;line-height:1.05}
 .header-wallet-btn{padding:9px 12px;font-size:12px;font-weight:850;cursor:pointer}.nav-scan-btn{background:#b8ff38;color:#111f0a;border:0;border-radius:30px;padding:10px 13px;font-size:12px;font-weight:950;white-space:nowrap}
@@ -124,6 +124,61 @@ body.app-ready .app-pages{display:block}
 .compare-page-result .price{font-size:24px;color:#256b16;font-weight:950}
 .compare-page-result .meta{font-size:11px;color:#587b47}
 @media(max-width:560px){.compare-grid{grid-template-columns:1fr}}
+
+
+/* Food & Dining page, same neon/lime ScanSave design language */
+.dining-intro{background:linear-gradient(150deg,#fbfff7,#ecffdc)}
+.dining-heading{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+.dining-kicker{font-size:10px;letter-spacing:.055em;color:#327c10;font-weight:900}
+.dining-heading h2{margin:7px 0 7px;font-size:clamp(23px,4.5vw,33px);font-weight:950;letter-spacing:-.045em;line-height:1.1}
+.dining-heading p{font-size:13px;line-height:1.5}
+.dining-burger{font-size:40px;width:67px;height:67px;background:#0b1309;color:#b8ff38;border-radius:19px;display:grid;place-items:center;flex:none}
+.dining-accuracy{font-size:12px;padding:13px;background:#e3ffd3;border:1px solid #b9e5a1;border-radius:12px;line-height:1.5;color:#315f20}
+.dining-fields{display:grid;grid-template-columns:1.5fr 1fr;gap:10px;margin-top:15px}
+.dining-chains{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-height:375px;overflow:auto;margin:10px 0}
+.dining-chain{border:1px solid #dbe9d0;background:white;padding:10px;border-radius:12px;display:flex;align-items:center;gap:8px;text-align:left;min-width:0;cursor:pointer}
+.dining-chain.active{border:2px solid #62ab23;background:#edffdf}
+.dining-chain .chain-label{display:grid;gap:2px;min-width:0}
+.dining-chain .chain-label strong{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#263d1b}
+.dining-chain .chain-label small{font-size:10px;color:#718063}
+.dining-logo{width:31px;height:31px;background:#fff;border:1px solid #d4e3cb;border-radius:8px;display:grid;place-items:center;font-weight:900;color:#315d24;flex:0 0 31px;overflow:hidden}
+.dining-logo img{width:24px;height:24px;object-fit:contain}
+.dining-meta{font-size:12px;color:#627756;line-height:1.5;margin:9px 0}
+.dining-selected,.dining-custom{padding:12px;border-radius:12px;border:1px solid #b8de9c;background:#f0ffe5;font-size:13px;line-height:1.5;margin-top:10px}
+.dining-selected{font-weight:850}
+.dining-capture-actions{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}
+.dining-capture-actions button{font-size:11px!important;padding:10px 12px}
+.dining-photo-panel{margin:13px 0;padding:12px;border-radius:14px;background:#f3f9ee;border:1px solid #d8e8ca}
+.dining-photo-panel img{display:block;width:100%;max-height:280px;object-fit:contain;background:#f7fbf2;border-radius:10px}
+.dining-photo-panel textarea{width:100%;resize:vertical;min-height:95px}
+.dining-status{border:1px solid #d5e9c9;border-radius:12px;background:#efffe6;padding:14px;margin-bottom:12px;font-size:13px;line-height:1.5;color:#2d601d}
+.dining-offers{display:grid;gap:10px;margin:11px 0}
+.dining-offer{display:grid;gap:8px;padding:14px;border:1px solid #d8e7ca;background:#fff;border-radius:12px}
+.dining-offer.official{background:#f6fff1;border-color:#acd88c}
+.dining-offer .offer-label{font-size:10px;font-weight:950;letter-spacing:.035em;color:#3f7529;text-transform:uppercase}
+.dining-offer h3{font-size:16px;margin:0;letter-spacing:-.01em}
+.dining-offer p{font-size:12px;line-height:1.5;margin:0;color:#536b47}
+.dining-offer a{color:#266a13;font-size:12px;font-weight:850;overflow-wrap:anywhere}
+.dining-summary{background:#111910;color:white;padding:15px;border-radius:13px;margin-bottom:10px}
+.dining-summary strong{color:#b8ff38}
+.dining-summary p{font-size:12px;line-height:1.55;margin:7px 0 0;color:#e0e9d7}
+.dining-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
+.dining-link{padding:12px;border-radius:12px;border:1px solid #d5e7c9;text-decoration:none;background:#fafff6;display:grid;gap:4px}
+.dining-link strong{font-size:12px;color:#2a6514;line-height:1.25}
+.dining-link small{font-size:10px;color:#697b5c}
+.dining-link.official{background:#efffe4}
+.dining-savings-live{display:flex;align-items:center;justify-content:space-between;background:#10180c;border-radius:12px;color:#ecffe0;padding:15px;gap:10px}
+.dining-savings-live span{font-size:12px}.dining-savings-live strong{font-size:24px;color:#b8ff38}
+.dining-receipt .confirm-receipt{display:flex;gap:10px;align-items:flex-start;background:#f0ffe4;border:1px solid #d2edbe;border-radius:12px;padding:12px;font-size:13px;line-height:1.5;margin:13px 0}
+.dining-receipt .confirm-receipt input{margin:3px 0 0;flex:0 0 18px;width:18px;height:18px;accent-color:#4d9718}
+.dining-roadmap{background:#f4f9ef}
+.dining-roadmap p{font-size:13px;color:#52694a;line-height:1.55}
+.dining-breakdown{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:10px}
+.dining-breakdown div{background:#ecffe4;padding:14px;border-radius:12px;display:grid;gap:7px}
+.dining-breakdown span{font-size:11px;color:#4b732f;font-weight:850}
+.dining-breakdown strong{font-size:26px;font-weight:950;color:#215e16}
+@media(max-width:700px){.dining-chains{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.dining-fields,.dining-links{grid-template-columns:1fr}.dining-chains{max-height:300px}.dining-chain .chain-label strong{font-size:11px}.dining-capture-actions .btn{flex:1 1 42%}.dining-burger{width:50px;height:50px;font-size:28px}}
 
 </style>
 </head>
@@ -216,7 +271,7 @@ body.app-ready .app-pages{display:block}
 </section>
 </div></div></main>
 <main id="appPages" class="app-pages" aria-label="ScanSave application"></main>
-<nav id="bottomNav" class="bottom-nav" aria-label="Primary navigation"><button type="button" id="navScan" data-page="scan" aria-current="page"><span class="nav-symbol">▣</span><span>Scan</span></button><button type="button" id="navDeals" data-page="deals"><span class="nav-symbol">⌕</span><span>Deals</span></button><button type="button" id="navStores" data-page="stores"><span class="nav-symbol">▤</span><span>Stores</span></button><button type="button" id="navSavings" data-page="savings"><span class="nav-symbol">↗</span><span>Savings</span></button><button type="button" id="navWallet" data-page="wallet"><span class="nav-symbol">▱</span><span>Wallet</span></button></nav>
+<nav id="bottomNav" class="bottom-nav" aria-label="Primary navigation"><button type="button" id="navScan" data-page="scan" aria-current="page"><span class="nav-symbol">▣</span><span>Scan</span></button><button type="button" id="navDeals" data-page="deals"><span class="nav-symbol">⌕</span><span>Deals</span></button><button type="button" id="navStores" data-page="stores"><span class="nav-symbol">▤</span><span>Stores</span></button><button type="button" id="navFood" data-page="food"><span class="nav-symbol">♨</span><span>Food</span></button><button type="button" id="navSavings" data-page="savings"><span class="nav-symbol">↗</span><span>Savings</span></button><button type="button" id="navWallet" data-page="wallet"><span class="nav-symbol">▱</span><span>Wallet</span></button></nav>
 <div id="couponOverlay" class="coupon-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="couponDialogTitle" aria-describedby="couponDialogText">
  <div class="coupon-dialog"><div class="sad">😔</div><h2 id="couponDialogTitle">Sorry, no verified coupons found.</h2><p id="couponDialogText">No qualifying offer was found in the sources checked. Other savings may still exist.</p>
  <div class="actions"><button id="moreSavingsBtn" class="btn" type="button">KEEP LOOKING</button><button id="dismissCouponBtn" class="btn secondary" type="button">CLOSE</button></div></div>
@@ -238,6 +293,7 @@ var stores=[
 {id:"safeway",name:"Safeway",home:"https://www.safeway.com/",search:"https://www.safeway.com/shop/search-results.html?q="},
 {id:"other",name:"Other store",home:"https://www.google.com/shopping",search:"https://www.google.com/search?tbm=shop&q="}
 ];
+var scanIntent="product";
 var mode="barcode", productCode="", foundName="", scanControls=null, scanStream=null, frame=0, scanning=false, scanBusy=false, codeReader=null, renderToken=0;
 var $=function(id){return document.getElementById(id)};
 var getStore=function(){return stores.find(function(s){return s.id===$("retailer").value})||stores[0]};
@@ -612,7 +668,7 @@ function stopScanner(){
  $("scannerOverlay").classList.add("hidden");
 }
 async function startScanner(){
- $("scannerTitle").textContent=mode==="qr"?"Scan QR code":"Scan product barcode";
+ $("scannerTitle").textContent=scanIntent==="food"?"Scan restaurant QR or offer code":(mode==="qr"?"Scan QR code":"Scan product barcode");
  $("scannerOverlay").classList.remove("hidden");
  $("scannerOverlay").classList.remove("scanner-unavailable");
  $("retryScanBtn").classList.add("hidden");
@@ -638,7 +694,7 @@ async function startScanner(){
      if(!scanning)return;
      if(!scanBusy&&video.readyState>=2){
       scanBusy=true;try{var results=await detector.detect(video);
-       if(results.length){var value=results[0].rawValue;stopScanner();$("code").value=value;await lookup();return}
+       if(results.length){var value=results[0].rawValue;stopScanner();await handleScanResult(value);return}
       }catch(e){}finally{scanBusy=false}
      }
      if(scanning)frame=requestAnimationFrame(tick);
@@ -648,7 +704,7 @@ async function startScanner(){
   var lib=await loadZXing();if(!scanning)return;
   codeReader=mode==="qr"?new lib.BrowserQRCodeReader():new lib.BrowserMultiFormatReader();
   scanControls=await codeReader.decodeFromConstraints({audio:false,video:{facingMode:"environment"}},video,function(result){
-   if(result&&scanning){var value=result.getText();stopScanner();$("code").value=value;lookup()}
+   if(result&&scanning){var value=result.getText();stopScanner();handleScanResult(value)}
   });
  }catch(error){stopScanner();$("scannerOverlay").classList.remove("hidden");$("scannerOverlay").classList.add("scanner-unavailable");$("retryScanBtn").classList.remove("hidden");$("scannerHelp").textContent="Camera could not start: "+safeText(error.message)+". Check camera permissions or enter the barcode manually.";msg("Camera scan unavailable. Use Retry Camera or manual entry.","error")}
 }
@@ -885,6 +941,7 @@ var APP_PAGES=[
  ["scan","Scan products","Point your camera at a UPC barcode or QR code to identify a product."],
  ["deals","Deals & prices","Compare reported prices and search options. Verify offers before checkout."],
  ["stores","Your stores","Search 106 stores, compare all stores, or select specific retailers."],
+ ["food","Food & Dining","Find restaurant promotions, meal bundles, app rewards, and local deals. Confirm offer eligibility before ordering."],
  ["savings","Lifetime savings","What you would have spent, what you actually paid, and how much you kept."],
  ["wallet","Checkout wallet","Your current shopping bag, retailer redemption help, and purchase confirmation."]
 ];
@@ -899,7 +956,7 @@ function makePage(key,title,description){
  appPagesRoot.appendChild(section);appPageMap[key]=section;return section;
 }
 APP_PAGES.forEach(function(row){makePage(row[0],row[1],row[2])});
-var scanPage=appPageMap.scan,dealPage=appPageMap.deals,storesPage=appPageMap.stores,walletPage=appPageMap.wallet,savingsPage=appPageMap.savings;
+var scanPage=appPageMap.scan,dealPage=appPageMap.deals,storesPage=appPageMap.stores,walletPage=appPageMap.wallet,savingsPage=appPageMap.savings,foodPage=appPageMap.food;
 var oldRecentCard=document.querySelector(".workspace > section.card:last-child");
 scanPage.appendChild($("scanner"));
 if(oldRecentCard)scanPage.appendChild(oldRecentCard);
@@ -920,7 +977,7 @@ function showPage(name){
  var section=appPageMap[name]||scanPage;
  appCurrentPage=name in appPageMap?name:"scan";
  Object.keys(appPageMap).forEach(function(key){appPageMap[key].classList.toggle("active",key===appCurrentPage)});
- ["scan","deals","stores","savings","wallet"].forEach(function(key){
+ ["scan","deals","stores","food","savings","wallet"].forEach(function(key){
   var b=$("nav"+key.charAt(0).toUpperCase()+key.slice(1));
   b.classList.toggle("active",key===appCurrentPage);
   if(key===appCurrentPage)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
@@ -929,12 +986,14 @@ function showPage(name){
  window.scrollTo(0,0);
 }
 function openLiveScanner(){
+ scanIntent="product";
  showPage("scan");
  startScanner();
 }
 $("navScan").onclick=openLiveScanner;
 $("navDeals").onclick=function(){stopScanner();showPage("deals")};
 $("navStores").onclick=function(){stopScanner();showPage("stores")};
+$("navFood").onclick=function(){stopScanner();showPage("food")};
 $("navSavings").onclick=function(){stopScanner();renderHistory();showPage("savings")};
 $("navWallet").onclick=function(){stopScanner();showPage("wallet")};
 $("headerScanBtn").onclick=openLiveScanner;
@@ -942,7 +1001,7 @@ $("headerWalletBtn").onclick=function(){stopScanner();showPage("wallet")};
 $("scanNextBtn").onclick=openLiveScanner;
 $("scanFromDealsBtn").onclick=openLiveScanner;
 $("cameraBtn").onclick=openLiveScanner;
-$("manualScanBtn").onclick=function(){stopScanner();showPage("scan");$("code").focus()};
+$("manualScanBtn").onclick=function(){stopScanner();if(scanIntent==="food"){showPage("food");$("foodScanValue").focus()}else{showPage("scan");$("code").focus()}};
 $("retryScanBtn").onclick=function(){stopScanner();startScanner()};
 function syncLiveMode(){
  $("liveBarcodeMode").classList.toggle("active",mode==="barcode");
@@ -965,7 +1024,7 @@ function safePurchase(r){
  if(!r||typeof r!=="object"||typeof r.id!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(r.date||""))return null;
  var a=cents(r.before),b=cents(r.after);
  if(a===null||b===null||b>a)return null;
- return {id:r.id.slice(0,100),date:r.date,before:a/100,after:b/100,saved:(a-b)/100,quantity:Math.min(99999,Math.max(0,Math.floor(Number(r.quantity)||0))),stores:String(r.stores||"Unspecified store").slice(0,180)};
+ return {id:r.id.slice(0,100),date:r.date,before:a/100,after:b/100,saved:(a-b)/100,quantity:Math.min(99999,Math.max(0,Math.floor(Number(r.quantity)||0))),stores:String(r.stores||"Unspecified store").slice(0,180),category:r.category==="food"?"food":"shopping",description:String(r.description||"").slice(0,140)};
 }
 purchases=purchases.map(safePurchase).filter(Boolean);
 function purchaseDate(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
@@ -1176,6 +1235,320 @@ $("retailerProductURL").addEventListener("change",function(){
  if(productCode&&!$("resultSection").classList.contains("hidden"))loadMarketData(productCode,renderToken)
 });
 $("shelfPrice").addEventListener("input",function(){if(latestPriceData&&latestPriceData.store_connectors)redrawMarketGroups(latestPriceData)});
+
+var FOOD_FALLBACK=[{"id":"mcdonalds","name":"McDonald's","category":"Fast food","domain":"mcdonalds.com","deals_url":"https://www.mcdonalds.com/us/en-us/deals.html","rewards_url":"https://www.mcdonalds.com/us/en-us/download-app.html","restriction":"app_or_participating_location"},{"id":"burgerking","name":"Burger King","category":"Fast food","domain":"bk.com","deals_url":"https://campaign.bk.com/royal-perks","rewards_url":"https://campaign.bk.com/royal-perks","restriction":"royal_perks_account"},{"id":"tacobell","name":"Taco Bell","category":"Fast food","domain":"tacobell.com","deals_url":"https://www.tacobell.com/offers-and-deals","rewards_url":"https://www.tacobell.com/rewards","restriction":"location_or_rewards"},{"id":"wendys","name":"Wendy's","category":"Fast food","domain":"wendys.com","deals_url":"https://www.wendys.com/offers-coupons","rewards_url":"https://www.wendys.com/rewards","restriction":"app_for_personal_offers"},{"id":"chickfila","name":"Chick-fil-A","category":"Fast food","domain":"chick-fil-a.com","deals_url":"https://www.chick-fil-a.com/app-download","rewards_url":"https://www.chick-fil-a.com/app-download","restriction":"app_rewards"},{"id":"popeyes","name":"Popeyes","category":"Fast food","domain":"popeyes.com","deals_url":"https://www.popeyes.com/offers","rewards_url":"https://campaign.popeyes.com/rewards","restriction":"app_or_rewards"},{"id":"kfc","name":"KFC","category":"Fast food","domain":"kfc.com","deals_url":"https://www.kfc.com/","rewards_url":"https://www.kfc.com/","restriction":"location_or_app"},{"id":"arbys","name":"Arby's","category":"Fast food","domain":"arbys.com","deals_url":"https://www.arbys.com/","rewards_url":"https://www.arbys.com/","restriction":"rewards_or_location"},{"id":"sonic","name":"Sonic Drive-In","category":"Fast food","domain":"sonicdrivein.com","deals_url":"https://www.sonicdrivein.com/","rewards_url":"https://www.sonicdrivein.com/","restriction":"app_or_location"},{"id":"jackinthebox","name":"Jack in the Box","category":"Fast food","domain":"jackinthebox.com","deals_url":"https://www.jackinthebox.com/","rewards_url":"https://www.jackinthebox.com/","restriction":"app_or_location"},{"id":"subway","name":"Subway","category":"Sandwiches","domain":"subway.com","deals_url":"https://www.subway.com/en-us/rewards","rewards_url":"https://www.subway.com/en-us/rewards","restriction":"app_or_rewards"},{"id":"dominos","name":"Domino's","category":"Pizza","domain":"dominos.com","deals_url":"https://www.dominos.com/en/pages/order/coupon","rewards_url":"https://www.dominos.com/","restriction":"location_selected"},{"id":"pizzahut","name":"Pizza Hut","category":"Pizza","domain":"pizzahut.com","deals_url":"https://www.pizzahut.com/","rewards_url":"https://www.pizzahut.com/","restriction":"location_selected"},{"id":"papajohns","name":"Papa Johns","category":"Pizza","domain":"papajohns.com","deals_url":"https://www.papajohns.com/","rewards_url":"https://www.papajohns.com/","restriction":"location_selected"},{"id":"littlecaesars","name":"Little Caesars","category":"Pizza","domain":"littlecaesars.com","deals_url":"https://littlecaesars.com/en-us/","rewards_url":"https://littlecaesars.com/en-us/","restriction":"location_selected"},{"id":"dunkin","name":"Dunkin'","category":"Coffee & breakfast","domain":"dunkindonuts.com","deals_url":"https://www.dunkindonuts.com/rewards/","rewards_url":"https://www.dunkindonuts.com/rewards/","restriction":"app_or_rewards"},{"id":"starbucks","name":"Starbucks","category":"Coffee & breakfast","domain":"starbucks.com","deals_url":"https://www.starbucks.com/rewards","rewards_url":"https://www.starbucks.com/rewards","restriction":"app_or_rewards"},{"id":"chipotle","name":"Chipotle","category":"Fast casual","domain":"chipotle.com","deals_url":"https://www.chipotle.com/rewards","rewards_url":"https://www.chipotle.com/rewards","restriction":"rewards_or_location"},{"id":"pandaexpress","name":"Panda Express","category":"Fast casual","domain":"pandaexpress.com","deals_url":"https://www.pandaexpress.com/","rewards_url":"https://www.pandaexpress.com/","restriction":"app_or_location"},{"id":"dairyqueen","name":"Dairy Queen","category":"Fast food","domain":"dairyqueen.com","deals_url":"https://www.dairyqueen.com/","rewards_url":"https://www.dairyqueen.com/","restriction":"app_or_location"},{"id":"fiveguys","name":"Five Guys","category":"Fast casual","domain":"fiveguys.com","deals_url":"https://www.fiveguys.com/","rewards_url":"https://www.fiveguys.com/","restriction":"location_selected"},{"id":"wingstop","name":"Wingstop","category":"Fast casual","domain":"wingstop.com","deals_url":"https://www.wingstop.com/","rewards_url":"https://www.wingstop.com/","restriction":"location_selected"}];
+var foodPanel=document.createElement("div");foodPanel.id="foodModePanel";foodPanel.innerHTML="\n<section class=\"card dining-intro\">\n <div class=\"dining-heading\"><div><span class=\"dining-kicker\">FAST FOOD · PIZZA · COFFEE · FAST CASUAL</span><h2>Find food deals before you order.</h2>\n <p class=\"muted\">Search official restaurant promotions, rewards programs, combo meals, coupon listings and local deals. Scan menus, offer QR codes or receipts when useful.</p></div><div class=\"dining-burger\">♨</div></div>\n <p class=\"dining-accuracy\"><strong>Eligibility comes first.</strong> App-only deals, personalized codes and location-specific prices are never presented as guaranteed until you confirm them in the restaurant's own checkout.</p>\n <div class=\"dining-fields\"><div class=\"field\"><label for=\"foodChainSearch\" class=\"label\">Restaurant or chain</label><input id=\"foodChainSearch\" type=\"search\" class=\"input\" placeholder=\"Search McDonald's, Taco Bell, Wendy's…\" autocomplete=\"off\"></div>\n <div class=\"field\"><label for=\"foodCategory\" class=\"label\">Category</label><select id=\"foodCategory\" class=\"input\"><option value=\"all\">All food categories</option><option value=\"Fast food\">Fast food</option><option value=\"Pizza\">Pizza</option><option value=\"Coffee & breakfast\">Coffee & breakfast</option><option value=\"Sandwiches\">Sandwiches</option><option value=\"Fast casual\">Fast casual</option></select></div></div>\n <div id=\"foodChainCount\" class=\"dining-meta\">Loading restaurant directory…</div>\n <div id=\"foodChainList\" class=\"dining-chains\" role=\"group\" aria-label=\"Choose restaurant chain\"></div>\n <div id=\"foodCustomSearch\" class=\"dining-custom hidden\"></div>\n <div id=\"foodSelectedChain\" class=\"dining-selected hidden\" aria-live=\"polite\"></div>\n</section>\n<section class=\"card\">\n <div class=\"lead\"><h2>Find deals for your meal</h2><span class=\"step\">SEARCH</span></div>\n <div class=\"dining-fields\"><div class=\"field\"><label for=\"foodMenuItem\" class=\"label\">Menu item, combo, or food you're looking for</label><input id=\"foodMenuItem\" class=\"input\" placeholder=\"e.g., McChicken meal, family pizza, fries\"></div>\n <div class=\"field\"><label for=\"foodZip\" class=\"label\">ZIP code (optional)</label><input id=\"foodZip\" class=\"input\" inputmode=\"numeric\" autocomplete=\"postal-code\" maxlength=\"5\" placeholder=\"Your shopping area\"></div></div>\n <div class=\"dining-capture-actions\">\n  <button type=\"button\" class=\"btn small\" id=\"foodScanQR\">▦ SCAN RESTAURANT QR</button>\n  <button type=\"button\" class=\"btn small outline\" id=\"foodScanBarcode\">▥ SCAN OFFER BARCODE</button>\n  <button type=\"button\" class=\"btn small outline\" id=\"foodPhotoBtn\">▣ PHOTO MENU / RECEIPT / OFFER</button>\n </div>\n <input type=\"file\" id=\"foodPhotoInput\" accept=\"image/jpeg,image/png,image/webp,image/*\" capture=\"environment\" class=\"hidden-input\">\n <div class=\"field\"><label class=\"label\" for=\"foodScanValue\">Scanned QR, barcode, or offer text (optional)</label><input id=\"foodScanValue\" class=\"input\" placeholder=\"Scan above or paste restaurant promotion text\" autocomplete=\"off\"></div>\n <p class=\"muted\" id=\"foodScanStatus\">Scanned restaurant QR codes are reviewed as text first. ScanSave never automatically opens or redeems a QR code.</p>\n <div class=\"field\"><label class=\"label\" for=\"foodOfferCode\">Promo code already found (optional)</label><input id=\"foodOfferCode\" class=\"input\" placeholder=\"Enter a code to check in the official app\" autocomplete=\"off\"></div>\n <div id=\"foodPhotoPanel\" class=\"dining-photo-panel hidden\">\n  <img id=\"foodPhotoPreview\" alt=\"Your selected menu, receipt or offer photo\" />\n  <p class=\"muted\">Photo remains on this device. For text recognition, the browser downloads an OCR library. Review all extracted text; OCR can misread prices and codes.</p>\n  <button type=\"button\" class=\"btn outline small\" id=\"foodOCRBtn\">READ TEXT FROM PHOTO</button>\n  <div id=\"foodOCRStatus\" class=\"dining-meta\" role=\"status\"></div>\n  <div class=\"field\"><label for=\"foodOCRText\" class=\"label\">Extracted text (editable; never submitted automatically)</label><textarea id=\"foodOCRText\" class=\"input\" rows=\"4\" placeholder=\"OCR results appear here. You can edit or paste text manually.\"></textarea></div>\n  <button type=\"button\" class=\"btn small outline\" id=\"foodUseOCR\">USE FIRST LINE AS MENU SEARCH</button>\n </div>\n <div class=\"dining-capture-actions\"><button id=\"foodFindDeals\" type=\"button\" class=\"btn\">FIND FOOD SAVINGS</button><button id=\"foodReset\" type=\"button\" class=\"btn small outline\">CLEAR SEARCH</button></div>\n</section>\n<section class=\"card dining-results\" id=\"foodResultsCard\">\n <div class=\"lead\"><h2>Food savings results</h2><span class=\"step\">PROVENANCE</span></div>\n <div id=\"foodResultsStatus\" class=\"dining-status\" role=\"status\" aria-live=\"polite\">Choose a restaurant to search official promotions and permitted public deal sources.</div>\n <div id=\"foodSelectedOfferSummary\" class=\"dining-summary hidden\"></div>\n <div id=\"foodOfficialOffers\" class=\"dining-offers\"></div>\n <div id=\"foodPublicLeads\" class=\"dining-offers\"></div>\n <div id=\"foodSourceLinks\" class=\"dining-links\"></div>\n</section>\n<section class=\"card dining-receipt\">\n <div class=\"lead\"><h2>Track actual dining savings</h2><span class=\"step\">RECEIPT</span></div>\n <p class=\"muted\">After you actually buy the food, enter the regular menu subtotal and your actual merchandise subtotal after discounts, both before taxes, tips, and fees. Do not count potential offers or unredeemed points.</p>\n <div class=\"dining-fields\">\n  <div class=\"field\"><label class=\"label\" for=\"foodRegularPrice\">Regular subtotal without discount ($)</label><input id=\"foodRegularPrice\" class=\"input\" type=\"number\" min=\"0\" step=\"0.01\" inputmode=\"decimal\" placeholder=\"e.g., 18.00\"></div>\n  <div class=\"field\"><label class=\"label\" for=\"foodActualPaid\">What you actually paid before tax ($)</label><input id=\"foodActualPaid\" class=\"input\" type=\"number\" min=\"0\" step=\"0.01\" inputmode=\"decimal\" placeholder=\"e.g., 12.00\"></div></div>\n <div class=\"dining-savings-live\"><span>Receipt-confirmed potential record</span><strong id=\"foodSavingsPreview\">$0.00</strong></div>\n <label class=\"confirm-receipt\"><input type=\"checkbox\" id=\"foodReceiptConfirmed\"><span>I completed this dining purchase and checked both amounts against the restaurant's menu and receipt.</span></label>\n <div class=\"dining-capture-actions\"><button id=\"foodRecordPurchase\" type=\"button\" class=\"btn\">SAVE DINING SAVINGS</button><button id=\"foodSeeSavings\" type=\"button\" class=\"btn small outline\">YEARLY / ALL-TIME TOTALS</button></div>\n <div id=\"foodSaveStatus\" class=\"dining-meta\" role=\"status\" aria-live=\"polite\"></div>\n <p class=\"muted\">The savings ledger is stored locally on this device and can be backed up or restored on the Savings tab.</p>\n</section>\n<section class=\"card dining-roadmap\"><div class=\"lead\"><h2>Restaurants are next</h2><span class=\"step\">COMING NEXT</span></div><p>Phase one covers quick-service chains. Independent restaurants and sit-down dining will add business-specific offers, menus, happy hours, loyalty programs, and verified location eligibility as supported sources become available.</p></section>";
+foodPage.appendChild(foodPanel);
+
+/* Food & Dining v1: official sources, opt-in local OCR, honest eligibility, shared savings ledger. */
+var foodChains=FOOD_FALLBACK,foodSelected=null,foodPhoto=null,foodPhotoURL=null,foodSearchSequence=0;
+function foodMessage(textValue){$("foodSaveStatus").textContent=String(textValue||"").slice(0,380)}
+function foodLogo(chain){
+ var frame=document.createElement("span");frame.className="dining-logo";
+ var fallback=document.createElement("span");fallback.textContent=String(chain.name||"?").charAt(0).toUpperCase();
+ frame.appendChild(fallback);
+ if(chain.domain&&/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(chain.domain)){
+  var img=document.createElement("img");img.alt="";img.loading="lazy";
+  img.src="https://www.google.com/s2/favicons?domain="+encodeURIComponent(chain.domain)+"&sz=64";
+  img.onload=function(){if(img.naturalWidth>=16)fallback.style.display="none";else img.remove()};
+  img.onerror=function(){img.remove()};frame.appendChild(img);
+ }
+ return frame;
+}
+function currentFoodChoices(){
+ var q=$("foodChainSearch").value.trim().toLowerCase(),type=$("foodCategory").value||"all";
+ return foodChains.filter(function(c){
+  return (type==="all"||c.category===type)&&(!q||c.name.toLowerCase().includes(q)||c.category.toLowerCase().includes(q)||c.id.includes(q.replace(/[^a-z0-9]/g,"")));
+ });
+}
+function renderFoodChoices(){
+ var area=$("foodChainList");area.replaceChildren();
+ var matches=currentFoodChoices();
+ $("foodChainCount").textContent=matches.length+" quick-service chain"+(matches.length===1?"":"s")+" listed • official links, not guaranteed current coupons";
+ matches.forEach(function(c){
+  var button=document.createElement("button");button.type="button";
+  button.className="dining-chain"+(foodSelected&&foodSelected.id===c.id?" active":"");
+  button.appendChild(foodLogo(c));
+  var label=document.createElement("span");label.className="chain-label";
+  var title=document.createElement("strong");title.textContent=c.name;
+  var category=document.createElement("small");category.textContent=c.category;
+  label.appendChild(title);label.appendChild(category);button.appendChild(label);
+  button.onclick=function(){foodSelectChain(c,true)};
+  area.appendChild(button);
+ });
+ var other=$("foodCustomSearch");other.replaceChildren();other.classList.add("hidden");
+ if(!matches.length){
+  var q=$("foodChainSearch").value.trim();
+  var msg=document.createElement("p");msg.textContent="That restaurant is not yet connected to ScanSave's official quick-service directory.";
+  other.appendChild(msg);
+  if(q){
+   var link=document.createElement("a");link.textContent="Search public deals for "+q+" ↗";
+   link.target="_blank";link.rel="noopener noreferrer";link.href="https://www.google.com/search?q="+encodeURIComponent(q+" official restaurant deals rewards local promotions");
+   other.appendChild(link);
+  }
+  other.classList.remove("hidden");
+ }
+}
+function foodSelectChain(chain,runSearch){
+ foodSelected=chain;
+ $("foodSelectedChain").classList.remove("hidden");
+ $("foodSelectedChain").textContent="✓ Selected: "+chain.name+" · "+chain.category+" · Official rewards and deals will be checked where accessible.";
+ renderFoodChoices();
+ if(runSearch)runFoodSearch();
+}
+function createFoodLink(href,textValue,className){
+ var link=document.createElement("a");
+ try{
+  var u=new URL(href);if(u.protocol!=="https:")return document.createTextNode("Source link unavailable");
+  link.href=u.href;
+ }catch(e){return document.createTextNode("Source link unavailable")}
+ link.textContent=textValue+" ↗";link.target="_blank";link.rel="noopener noreferrer";
+ if(className)link.className=className;
+ return link;
+}
+function foodValidCode(value){
+ return String(value||"").trim().slice(0,1200);
+}
+function foodScannedMessage(){
+ var value=foodValidCode($("foodScanValue").value);if(!value){$("foodScanStatus").textContent="No QR or offer code captured. You can search by restaurant and menu item instead.";return}
+ var u;try{u=new URL(value)}catch(e){}
+ if(u&&u.protocol==="https:"){
+  var domain=foodSelected?foodSelected.domain:null;
+  var trusted=!!(domain&&(u.hostname===domain||u.hostname.endsWith("."+domain)));
+  $("foodScanStatus").textContent=trusted?
+   "The scanned QR points to the selected restaurant's domain. Review the destination and its offer conditions before opening; no redemption was attempted.":
+   "The scanned QR URL is not verified as belonging to this restaurant. Do not enter payment details or sign in based only on this scan.";
+ }else{
+  $("foodScanStatus").textContent="Captured restaurant text/barcode. Restaurant offer QR codes may be personalized. ScanSave does not generate or redeem store-issued codes.";
+ }
+}
+function handleScanResult(value){
+ if(scanIntent==="food"){
+  $("foodScanValue").value=foodValidCode(value);
+  foodScannedMessage();
+  showPage("food");
+  return Promise.resolve();
+ }
+ $("code").value=String(value||"");
+ return lookup();
+}
+function startFoodScanner(variant){
+ scanIntent="food";
+ changeMode(variant==="barcode"?"barcode":"qr");
+ syncLiveMode();
+ showPage("food");
+ startScanner();
+}
+$("foodScanQR").onclick=function(){startFoodScanner("qr")};
+$("foodScanBarcode").onclick=function(){startFoodScanner("barcode")};
+$("foodScanValue").addEventListener("input",foodScannedMessage);
+$("foodCategory").addEventListener("change",renderFoodChoices);
+$("foodChainSearch").addEventListener("input",renderFoodChoices);
+$("foodFindDeals").onclick=runFoodSearch;
+$("foodMenuItem").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();runFoodSearch()}});
+$("foodZip").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();runFoodSearch()}});
+$("foodReset").onclick=function(){
+ foodSelected=null;$("foodChainSearch").value="";$("foodCategory").value="all";
+ ["foodMenuItem","foodZip","foodScanValue","foodOfferCode","foodOCRText"].forEach(function(id){$(id).value=""});
+ $("foodSelectedChain").classList.add("hidden");
+ $("foodResultsStatus").textContent="Choose a restaurant to search its permitted public sources.";
+ $("foodOfficialOffers").replaceChildren();$("foodPublicLeads").replaceChildren();$("foodSourceLinks").replaceChildren();
+ $("foodSelectedOfferSummary").classList.add("hidden");renderFoodChoices();foodScannedMessage();
+};
+function foodResultCard(offer,official){
+ var card=document.createElement("article");card.className="dining-offer"+(official?" official":"");
+ var tag=document.createElement("div");tag.className="offer-label";
+ tag.textContent=official?"OFFICIAL SITE ADVERTISED • VERIFY ELIGIBILITY":"PUBLIC DEAL LEAD • NOT VERIFIED";
+ var name=document.createElement("h3");name.textContent=String(offer.title||"Restaurant offer").slice(0,160);
+ var terms=document.createElement("p");terms.textContent=String(offer.conditions||"Confirm location, dates, app account and terms before ordering.").slice(0,450);
+ card.appendChild(tag);card.appendChild(name);card.appendChild(terms);
+ if(offer.code){
+  var code=document.createElement("p");code.textContent="Listed promo code: "+String(offer.code).slice(0,80)+" (not tested or guaranteed)";
+  card.appendChild(code);
+ }
+ var date=document.createElement("p");date.textContent=official?
+   "Page checked: "+new Date(offer.checked_at).toLocaleString():
+   (offer.valid_until?"Listed expiry: "+new Date(offer.valid_until).toLocaleString():"Expiration not verified.");
+ card.appendChild(date);
+ card.appendChild(createFoodLink(offer.source_url,"Open source and verify"));
+ return card;
+}
+function foodSourceCard(link){
+ var a=createFoodLink(link.url,link.label,"dining-link"+(link.source_kind==="official"?" official":""));
+ if(a.nodeType===3)return a;
+ var desc=document.createElement("small");desc.textContent=link.source_kind==="official"?
+  "Official restaurant source • login / location may be required":
+  "External public search • results not checked by ScanSave";
+ a.appendChild(desc);return a;
+}
+function renderFoodDiscovery(data){
+ var officialArea=$("foodOfficialOffers"),publicArea=$("foodPublicLeads"),links=$("foodSourceLinks");
+ officialArea.replaceChildren();publicArea.replaceChildren();links.replaceChildren();
+ var offers=Array.isArray(data.offers)?data.offers:[];
+ var official=offers.filter(function(o){return o.source==="official_chain_page"&&o.verification==="advertised_publicly"});
+ var leads=offers.filter(function(o){return o.verification==="not_verified_for_menu_item"});
+ var summary=$("foodSelectedOfferSummary");summary.classList.remove("hidden");summary.replaceChildren();
+ var title=document.createElement("strong");title.textContent="No offer automatically verified as redeemable for your order";
+ var expl=document.createElement("p");expl.textContent="ScanSave checked public sources where permitted. To know exactly what you can redeem right now, open the official deals/app link, select your restaurant and account, and confirm the displayed terms. No savings have been applied automatically.";
+ summary.appendChild(title);summary.appendChild(expl);
+ $("foodResultsStatus").textContent=foodSelected.name+" • Checked "+new Date(data.checked_at).toLocaleString()+" • Official source: "+String(data.official_check_status||"unavailable").replace(/_/g," ")+" • Public lead feed: "+String(data.public_feed_status||"unavailable").replace(/_/g," ");
+ var heading1=document.createElement("strong");heading1.textContent="Official promotions to check now ("+official.length+")";officialArea.appendChild(heading1);
+ if(!official.length){var n=document.createElement("p");n.className="muted";n.textContent="No exact offer could be extracted from a permitted official public page. This does not establish that the restaurant has no offers; view its app or deals page.";officialArea.appendChild(n)}
+ official.forEach(function(o){officialArea.appendChild(foodResultCard(o,true))});
+ var heading2=document.createElement("strong");heading2.textContent="Other promotion leads ("+leads.length+")";publicArea.appendChild(heading2);
+ if(!leads.length){var n2=document.createElement("p");n2.className="muted";n2.textContent="No relevant partner coupon listing was returned. Search links below may still reveal public or personalized promotions.";publicArea.appendChild(n2)}
+ leads.forEach(function(o){publicArea.appendChild(foodResultCard(o,false))});
+ var linkTitle=document.createElement("strong");linkTitle.textContent="Search current deals, bundles, rewards and local offers";links.appendChild(linkTitle);
+ (Array.isArray(data.links)?data.links:[]).forEach(function(l){links.appendChild(foodSourceCard(l))});
+ if($("foodOfferCode").value.trim()){
+  var entered=document.createElement("p");entered.className="muted";
+  entered.textContent="Your entered offer code was not automatically validated. Check it in "+foodSelected.name+"'s own app or checkout before relying on it.";
+  summary.appendChild(entered);
+ }
+ var val=foodValidCode($("foodScanValue").value);
+ if(val){
+  var qr=document.createElement("p");qr.className="muted";
+  qr.textContent="Captured QR/barcode is preserved for your review. No account code was redeemed or submitted automatically.";
+  summary.appendChild(qr);
+ }
+}
+async function runFoodSearch(){
+ if(!foodSelected){
+  $("foodResultsStatus").textContent="Choose a restaurant first. Search the chain directory above, then select a brand.";
+  return;
+ }
+ var zip=$("foodZip").value.trim();
+ if(zip&&!/^\d{5}$/.test(zip)){$("foodResultsStatus").textContent="ZIP must be five digits, or leave it blank.";return}
+ var serial=++foodSearchSequence,button=$("foodFindDeals");
+ button.disabled=true;button.textContent="CHECKING SOURCES…";
+ $("foodResultsStatus").textContent="Checking permitted official restaurant promotions and public deal leads. No restaurant account access is used.";
+ $("foodOfficialOffers").replaceChildren();$("foodPublicLeads").replaceChildren();$("foodSourceLinks").replaceChildren();
+ $("foodSelectedOfferSummary").classList.add("hidden");
+ try{
+  var params=new URLSearchParams({chain:foodSelected.id,menu:$("foodMenuItem").value.trim().slice(0,100),zip:zip});
+  var ctl=new AbortController(),timer=setTimeout(function(){ctl.abort()},15500),response;
+  try{response=await fetch(API_BASE+"/api/dining/search?"+params.toString(),{headers:{Accept:"application/json"},signal:ctl.signal})}
+  finally{clearTimeout(timer)}
+  if(serial!==foodSearchSequence)return;
+  if(!response.ok)throw Error("Food discovery temporarily unavailable");
+  var data=await response.json();
+  if(serial!==foodSearchSequence)return;
+  if(data.status!=="ok")throw Error("No supported restaurant found");
+  renderFoodDiscovery(data);
+ }catch(error){
+  if(serial!==foodSearchSequence)return;
+  $("foodResultsStatus").textContent="Automatic deal sources are unavailable right now. Open the selected restaurant's official deals and rewards pages below instead. No current discount is assumed.";
+  var links=$("foodSourceLinks");links.replaceChildren();
+  for(const item of [{url:foodSelected.deals_url,label:"Official deals",source_kind:"official"},{url:foodSelected.rewards_url,label:"Official rewards",source_kind:"official"}])links.appendChild(foodSourceCard(item));
+ }finally{if(serial===foodSearchSequence){button.disabled=false;button.textContent="FIND FOOD SAVINGS"}}
+}
+async function loadFoodChains(){
+ renderFoodChoices();
+ try{
+  var ctl=new AbortController(),timer=setTimeout(function(){ctl.abort()},8000),response;
+  try{response=await fetch(API_BASE+"/api/dining/chains",{signal:ctl.signal,headers:{Accept:"application/json"}})}
+  finally{clearTimeout(timer)}
+  if(!response.ok)throw Error("not available");
+  var d=await response.json();
+  if(d.status==="ok"&&Array.isArray(d.chains)&&d.chains.length>=10){
+   foodChains=d.chains;renderFoodChoices();
+  }
+ }catch(e){$("foodChainCount").textContent=foodChains.length+" chain shortcuts available; live directory refresh unavailable."}
+}
+var foodPhotoLink=null;
+$("foodPhotoBtn").onclick=function(){$("foodPhotoInput").click()};
+$("foodPhotoInput").onchange=function(){
+ var f=this.files&&this.files[0];if(!f)return;
+ if(!/^image\//.test(f.type)||f.size>10*1024*1024){
+  $("foodOCRStatus").textContent="Choose an image under 10 MB.";return
+ }
+ foodPhoto=f;
+ if(foodPhotoLink)URL.revokeObjectURL(foodPhotoLink);
+ foodPhotoLink=URL.createObjectURL(f);
+ $("foodPhotoPreview").src=foodPhotoLink;$("foodPhotoPanel").classList.remove("hidden");
+ $("foodOCRText").value="";$("foodOCRStatus").textContent="Photo ready. You can read its text on-device or enter the menu item manually.";
+};
+var foodOCRLoading=null;
+function loadFoodOCR(){
+ if(window.Tesseract&&window.Tesseract.createWorker)return Promise.resolve(window.Tesseract);
+ if(foodOCRLoading)return foodOCRLoading;
+ foodOCRLoading=new Promise(function(resolve,reject){
+  var script=document.createElement("script");
+  script.src="https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js";
+  script.async=true;
+  script.onload=function(){if(window.Tesseract&&window.Tesseract.createWorker)resolve(window.Tesseract);else reject(Error("OCR unavailable"))};
+  script.onerror=function(){reject(Error("OCR library download unavailable"))};
+  document.head.appendChild(script);
+ }).catch(function(error){foodOCRLoading=null;throw error});
+ return foodOCRLoading;
+}
+$("foodOCRBtn").onclick=async function(){
+ if(!foodPhoto){$("foodOCRStatus").textContent="Choose a photo first.";return}
+ var button=this;button.disabled=true;$("foodOCRStatus").textContent="Reading image on this device; this may take a moment…";
+ var worker=null;
+ try{
+  var engine=await loadFoodOCR();
+  worker=await engine.createWorker("eng",1,{logger:function(x){
+   if(x&&x.progress&&x.status)$("foodOCRStatus").textContent=x.status+" — "+Math.round(x.progress*100)+"%";
+  }});
+  var result=await worker.recognize(foodPhoto);
+  $("foodOCRText").value=String(result.data&&result.data.text||"").slice(0,8000);
+  $("foodOCRStatus").textContent="Text extracted on-device. Inspect and edit it; prices, dates, promo codes and totals may be inaccurate.";
+ }catch(e){$("foodOCRStatus").textContent="Photo text recognition unavailable. Manually enter the meal, coupon or receipt figures instead."}
+ finally{if(worker){try{await worker.terminate()}catch(e){}}button.disabled=false}
+};
+$("foodUseOCR").onclick=function(){
+ var line=$("foodOCRText").value.split(/\r?\n/).map(function(x){return x.trim()})
+   .find(function(x){return x.length>=4&&x.length<100&&!/(total|subtotal|tax|change|paid|visa|mastercard|receipt|store\s*#)/i.test(x)});
+ if(!line){$("foodOCRStatus").textContent="No suitable menu item was recognized; type the item into the search field.";return}
+ $("foodMenuItem").value=line.slice(0,100);
+ $("foodOCRStatus").textContent="First plausible line copied to menu search. Verify the wording before searching.";
+};
+/* Separate food totals use exactly the same existing receipt-confirmed ledger as retail. */
+var foodBreakdownCard=document.createElement("section");
+foodBreakdownCard.className="card";foodBreakdownCard.id="foodSavingsBreakdown";
+foodBreakdownCard.innerHTML="<div class=\"lead\"><h2>Food & Dining savings</h2><span class=\"step\">CATEGORY</span></div><div class=\"dining-breakdown\"><div><span>FOOD SAVED THIS YEAR</span><strong id=\"foodSavedYear\">$0.00</strong></div><div><span>FOOD SAVED ALL TIME</span><strong id=\"foodSavedAll\">$0.00</strong></div></div><p id=\"foodSessionsCount\" class=\"muted\">0 dining purchases recorded</p><p class=\"muted\">Food savings are included in your overall totals, not counted twice.</p>";
+savingsPage.appendChild(foodBreakdownCard);
+function renderFoodBreakdown(){
+ var foodRecords=purchases.filter(function(p){return p.category==="food"}),year=String(new Date().getFullYear());
+ var all=sumPurchases(foodRecords),annual=sumPurchases(foodRecords.filter(function(p){return p.date.startsWith(year+"-")}));
+ $("foodSavedYear").textContent=money((annual.a-annual.b)/100);
+ $("foodSavedAll").textContent=money((all.a-all.b)/100);
+ $("foodSessionsCount").textContent=all.n+" completed dining purchase"+(all.n===1?"":"s")+" recorded.";
+}
+var _priorRenderHistory=renderHistory;
+renderHistory=function(){_priorRenderHistory();renderFoodBreakdown()};
+renderFoodBreakdown();
+function previewFoodSavings(){
+ var b=$("foodRegularPrice").value.trim(),a=$("foodActualPaid").value.trim();
+ var before=b===""?null:cents(b),after=a===""?null:cents(a);
+ $("foodSavingsPreview").textContent=before!==null&&after!==null&&before>=after?money((before-after)/100):"—";
+}
+$("foodRegularPrice").addEventListener("input",previewFoodSavings);
+$("foodActualPaid").addEventListener("input",previewFoodSavings);
+$("foodSeeSavings").onclick=function(){renderHistory();showPage("savings")};
+$("foodRecordPurchase").onclick=function(){
+ var rawBefore=$("foodRegularPrice").value.trim(),rawAfter=$("foodActualPaid").value.trim();
+ var before=rawBefore?cents(rawBefore):null,after=rawAfter?cents(rawAfter):null;
+ if(before===null||after===null||before===0||after>before){
+  foodMessage("Enter a valid original subtotal and actual subtotal before tax. Actual paid cannot exceed the original total.");return
+ }
+ if(!$("foodReceiptConfirmed").checked){foodMessage("Confirm this dining purchase is completed and the amounts were checked against the actual receipt.");return}
+ var venue=foodSelected?foodSelected.name:($("foodChainSearch").value.trim()||"Dining purchase");
+ var item=safePurchase({
+  id:purchaseDate()+"-food-"+Date.now()+"-"+Math.random().toString(36).slice(2,10),
+  date:purchaseDate(),before:before/100,after:after/100,quantity:1,
+  category:"food",stores:venue,description:$("foodMenuItem").value.trim().slice(0,140)
+ });
+ if(!item){foodMessage("Unable to validate the dining receipt amounts.");return}
+ purchases.push(item);
+ try{localStorage.setItem(PURCHASE_KEY,JSON.stringify(purchases))}
+ catch(e){purchases.pop();foodMessage("Browser storage is full. The purchase was not saved; back up your history or free space.");return}
+ $("foodRegularPrice").value="";$("foodActualPaid").value="";$("foodReceiptConfirmed").checked=false;
+ previewFoodSavings();renderHistory();showPage("savings");
+ feedbackHistory("Dining purchase recorded. You saved "+money(item.saved)+". Food, yearly and all-time totals updated.",false);
+};
+loadFoodChains();
 
 document.body.classList.add("app-ready");
 showPage("scan");
