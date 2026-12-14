@@ -8,6 +8,8 @@ on:
       - 'scansave/compare.js'
       - 'scansave/compare.test.js'
       - 'scansave/dining.js'
+      - 'scansave/dining-offers.js'
+      - 'scansave/dining-offers.test.js'
       - 'scansave/dining.test.js'
       - 'scansave/dining-chains.json'
       - 'scansave/stores.json'
@@ -25,4 +27,4 @@ jobs:
       - name: Check Node API syntax
         run: node --check scansave/server.js
       - name: Run ScanSave coupon tests
-        run: node --test scansave/server.test.js scansave/compare.test.js scansave/dining.test.js
+        run: node --test scansave/server.test.js scansave/compare.test.js scansave/dining.test.js scansave/dining-offers.test.js
