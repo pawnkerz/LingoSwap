@@ -6,6 +6,19 @@ const index=require('./brand-directory.json');
 const {URL}=require('node:url');
 const records=index.records;
 const byId=new Map(records.map(row=>[row.id,row]));
+const OFFICIAL_SAVINGS_PAGES=Object.freeze({
+ walmart:'https://www.walmart.com/shop/deals',
+ target:'https://www.target.com/c/top-deals/bdi/target-circle/-/N-4xw74Zuj3xg',
+ kroger:'https://www.kroger.com/savings/cl/coupons/',
+ walgreens:'https://www.walgreens.com/offers/offers.jsp',
+ cvs:'https://www.cvs.com/extracare/overview',
+ costco:'https://www.costco.com/o/-/warehouse-savings',
+ lowes:'https://www.lowes.com/l/savings/coupons',
+ bestbuy:'https://www.bestbuy.com/deal-of-the-day',
+ homedepot:'https://www.homedepot.com/daily-deals',
+ safeway:'https://www.safeway.com/loyalty/coupons-deals',
+ albertsons:'https://www.albertsons.com/loyalty/coupons-deals'
+});
 const groups=['All','Shopping','Grocery','Dining','Fast food','Restaurants','Coffee','Pharmacy','Electronics','Home','Apparel','Fuel','Travel','Beauty','Automotive','Pets'];
 const groupMap={
  'Big box':'Shopping','Warehouse':'Shopping','Marketplace':'Shopping','Discount':'Shopping',
@@ -54,10 +67,11 @@ function validFiveZip(zip){return /^\d{5}$/.test(String(zip||''))?String(zip):''
 function links(row,zip){
  const name=row.name,domain=row.domain||'',z=validFiveZip(zip),suffix=z?' '+z:'';
  const chain=!!row.dining_id;
- const site=officialURL(row);
+ const site=officialURL(row),verifiedDealsPage=OFFICIAL_SAVINGS_PAGES[row.id]||null;
+ const officialLanding=chain&&row.deals_url?row.deals_url:verifiedDealsPage||site;
  const base=[
-  {label:chain?'Official restaurant deals':site?'Official store website':'Find official store website',
-   kind:site||chain?'official':'search',url:chain&&row.deals_url?row.deals_url:site||
+  {label:chain?'Official restaurant deals':verifiedDealsPage?'Official savings & coupons':site?'Official store website':'Find official store website',
+   kind:officialLanding?'official':'search',url:officialLanding||
     'https://www.google.com/search?q='+encodeURIComponent(name+' official website')},
   {label:chain?'Rewards & app offers':'Store deals and coupons',kind:chain?'official':'search',
    url:chain&&row.rewards_url?row.rewards_url:'https://www.google.com/search?q='+encodeURIComponent((domain?'site:'+domain+' ':'')+name+' official deals coupons offers')},
@@ -190,4 +204,4 @@ async function discoverStore({id,zip='',productURL=''},services={}){
   }
  };
 }
-module.exports={records,listBrands,safeBrand,links,uniqueAndRank,normalizeCandidate,discoverStore,isAuthorizedBarcode};
+module.exports={records,listBrands,safeBrand,links,uniqueAndRank,normalizeCandidate,discoverStore,isAuthorizedBarcode,OFFICIAL_SAVINGS_PAGES};
