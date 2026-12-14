@@ -22,13 +22,10 @@ test('ZIP input is optional and only five-digit codes accepted',()=>{
  assert.equal(dining.validZip('98338; DROP TABLE'), '');
  assert.equal(dining.validZip(''), '');
 });
-test('QR codes never automatically authorize arbitrary URL navigation',()=>{
- const m=dining.chainFor('mcdonalds');
- assert.equal(dining.validateRestaurantQR('https://mcdonalds.com/us/en-us/deals.html',m).trusted,true);
- assert.equal(dining.validateRestaurantQR('https://mcdonalds.com.evil.test/coupon',m).trusted,false);
- assert.equal(dining.validateRestaurantQR('javascript:alert(1)',m).trusted,false);
- assert.equal(dining.validateRestaurantQR('https://tacobell.com/offers',m).trusted,false);
- assert.equal(dining.validateRestaurantQR('82912281727383999',m).url,null);
+test('no QR entry points remain in the restaurant directory model',()=>{
+ const chain=dining.chainFor('mcdonalds');
+ assert.ok(dining.allowedOfficialLink(chain.deals_url,chain));
+ assert.equal(typeof dining.validateRestaurantQR,'undefined');
 });
 test('official HTML snippet only yields a conditional advertised offer, not verified personal eligibility',()=>{
  const chain=dining.chainFor('mcdonalds');
