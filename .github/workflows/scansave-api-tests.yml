@@ -7,6 +7,9 @@ on:
       - 'scansave/server.test.js'
       - 'scansave/compare.js'
       - 'scansave/compare.test.js'
+      - 'scansave/dining.js'
+      - 'scansave/dining.test.js'
+      - 'scansave/dining-chains.json'
       - 'scansave/stores.json'
       - '.github/workflows/scansave-api-tests.yml'
   workflow_dispatch:
@@ -22,4 +25,4 @@ jobs:
       - name: Check Node API syntax
         run: node --check scansave/server.js
       - name: Run ScanSave coupon tests
-        run: node --test scansave/server.test.js scansave/compare.test.js
+        run: node --test scansave/server.test.js scansave/compare.test.js scansave/dining.test.js
