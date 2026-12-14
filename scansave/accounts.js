@@ -1,0 +1,153 @@
+'use strict';
+// ScanSave authenticated persistence. Raw address and session tokens never appear in URLs or logs.
+const crypto=require('node:crypto');
+const STATES=new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '));
+const clean=(x,max)=>String(x??'').trim().replace(/\s+/g,' ').slice(0,max);
+const emailOK=x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x);
+const money=x=>x===''||x==null?null:(Number.isFinite(Number(x))&&Number(x)>=0&&Number(x)<=50000?Math.round(Number(x)*100):NaN);
+const DB=process.env.DATABASE_URL;
+let pool=null,ready=false,lastError=null,initialization=null;
+function normalizeAddress(a){
+ if(!a||typeof a!=='object'||Array.isArray(a))throw Error('ADDRESS_REQUIRED');
+ const street=clean(a.line1,110),line2=clean(a.line2,90),city=clean(a.city,80),
+ state=clean(a.state,2).toUpperCase(),postal_code=clean(a.postal_code||a.zip,10);
+ if(street.length<4||city.length<2||!STATES.has(state)||!/^\d{5}(?:-\d{4})?$/.test(postal_code))
+  throw Error('VALID_US_ADDRESS_REQUIRED');
+ return {line1:street,line2,city,state,postal_code:postal_code.slice(0,5),country:'US'};
+}
+function normalizeProfile(input){
+ const first_name=clean(input.first_name,75),last_name=clean(input.last_name,75),email=clean(input.email,255).toLowerCase();
+ if(!first_name||!last_name||!emailOK(email))throw Error('INVALID_PROFILE_FIELDS');
+ return {first_name,last_name,email,address:normalizeAddress(input.address)};
+}
+function strongPassword(p){return typeof p==='string'&&p.length>=12&&p.length<=128&&/[A-Za-z]/.test(p)&&/[0-9]/.test(p)}
+function hashPassword(password,salt=crypto.randomBytes(24).toString('base64url')){
+ const hash=crypto.scryptSync(password,salt,64,{N:1<<14,r:8,p:1,maxmem:48*1024*1024}).toString('base64url');
+ return {salt,hash};
+}
+function verifyPassword(password,salt,hash){
+ try{
+  const a=Buffer.from(hashPassword(password,salt).hash,'base64url'),b=Buffer.from(hash,'base64url');
+  return a.length===b.length&&crypto.timingSafeEqual(a,b);
+ }catch{return false}
+}
+function sessionHash(token){return crypto.createHash('sha256').update(token).digest('hex')}
+function bearer(value){const m=/^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(value||'');return m?m[1]:null}
+function configured(){return !!process.env.DATABASE_URL}
+function status(){return {configured:configured(),ready,storage:'postgres',last_error:ready?null:lastError,
+  location_resolution:'postal_and_state_only',geocoding_connected:false,tax_rate_provider_connected:false}}
+function need(){if(!ready||!pool)throw Error('ACCOUNT_STORAGE_UNAVAILABLE')}
+function publicUser(u){return {id:u.id,first_name:u.first_name,last_name:u.last_name,email:u.email,address:u.address,updated_at:u.updated_at}}
+async function init(){
+ if(!configured()){lastError='DATABASE_URL_NOT_CONFIGURED';return false}
+ if(initialization)return initialization;
+ initialization=(async()=>{
+  try{
+   const {Pool}=require('pg');
+   pool=new Pool({connectionString:process.env.DATABASE_URL,max:6,idleTimeoutMillis:20000,connectionTimeoutMillis:7000});
+   await pool.query('select 1');
+   const sql=[
+    'create table if not exists scansave_users (id uuid primary key default gen_random_uuid(), first_name varchar(75) not null,last_name varchar(75) not null,email varchar(255) not null unique,password_salt varchar(80) not null,password_hash varchar(180) not null,address jsonb not null,created_at timestamptz not null default now(),updated_at timestamptz not null default now())',
+    'create table if not exists scansave_sessions (token_hash char(64) primary key,user_id uuid not null references scansave_users(id) on delete cascade,expires_at timestamptz not null,created_at timestamptz not null default now())',
+    'create index if not exists ss_sessions_user_idx on scansave_sessions(user_id)',
+    "create table if not exists scansave_coupons (id uuid primary key default gen_random_uuid(),user_id uuid not null references scansave_users(id) on delete cascade,store_id varchar(100) not null,title varchar(160) not null,code varchar(140),barcode_value varchar(140),barcode_format varchar(25),discount_type varchar(25) not null default 'unknown',discount_value numeric(12,2),min_spend numeric(12,2),valid_until date,terms varchar(1000) not null default '',channel varchar(30) not null default 'unknown',store_zip char(5),created_at timestamptz not null default now())",
+    'create index if not exists ss_coupons_owner_store on scansave_coupons(user_id,store_id)',
+    "create table if not exists scansave_purchases (id varchar(120) not null,user_id uuid not null references scansave_users(id) on delete cascade,purchase_date date not null,store_id varchar(100),store_name varchar(160),category varchar(30) not null default 'shopping',before_cents integer not null,paid_cents integer not null,created_at timestamptz not null default now(),primary key(user_id,id),constraint ss_receipt_amounts check(before_cents>=0 and paid_cents>=0 and paid_cents<=before_cents))"
+   ];
+   for(const statement of sql)await pool.query(statement);
+   ready=true;lastError=null;return true;
+  }catch{
+   ready=false;lastError='DATABASE_UNAVAILABLE';
+   try{await pool?.end()}catch{}pool=null;initialization=null;return false;
+  }
+ })();
+ return initialization;
+}
+async function createSession(id,db){
+ const token=crypto.randomBytes(32).toString('base64url');
+ await db.query("insert into scansave_sessions(token_hash,user_id,expires_at) values($1,$2,now()+interval '30 days')",[sessionHash(token),id]);
+ return token;
+}
+async function signup(input){
+ need();const p=normalizeProfile(input);
+ if(!strongPassword(input.password))throw Error('PASSWORD_NEEDS_12_CHARS_WITH_LETTERS_AND_NUMBERS');
+ const pwd=hashPassword(input.password),client=await pool.connect();
+ try{
+  await client.query('begin');
+  const r=await client.query('insert into scansave_users(first_name,last_name,email,password_salt,password_hash,address) values($1,$2,$3,$4,$5,$6::jsonb) returning *',
+    [p.first_name,p.last_name,p.email,pwd.salt,pwd.hash,JSON.stringify(p.address)]);
+  const token=await createSession(r.rows[0].id,client);
+  await client.query('commit');return {token,profile:publicUser(r.rows[0])};
+ }catch(e){await client.query('rollback');if(e.code==='23505')throw Error('EMAIL_ALREADY_REGISTERED');throw e}finally{client.release()}
+}
+async function signin({email,password}){
+ need();email=clean(email,255).toLowerCase();
+ if(!emailOK(email)||typeof password!=='string')throw Error('INVALID_CREDENTIALS');
+ const r=await pool.query('select * from scansave_users where email=$1',[email]),u=r.rows[0];
+ if(!u){hashPassword(password,'abcdefghijklmnopqrstuvwx');throw Error('INVALID_CREDENTIALS')}
+ if(!verifyPassword(password,u.password_salt,u.password_hash))throw Error('INVALID_CREDENTIALS');
+ const token=await createSession(u.id,pool);return {token,profile:publicUser(u)};
+}
+async function session(token){
+ need();if(!/^[A-Za-z0-9_-]{32,256}$/.test(token||''))return null;
+ const r=await pool.query('select u.id,u.first_name,u.last_name,u.email,u.address,u.updated_at from scansave_sessions s join scansave_users u on u.id=s.user_id where s.token_hash=$1 and s.expires_at>now()',[sessionHash(token)]);
+ return r.rows[0]?publicUser(r.rows[0]):null;
+}
+async function signout(token){need();if(token)await pool.query('delete from scansave_sessions where token_hash=$1',[sessionHash(token)])}
+async function updateProfile(uid,input){
+ need();const first_name=clean(input.first_name,75),last_name=clean(input.last_name,75),address=normalizeAddress(input.address);
+ if(!first_name||!last_name)throw Error('NAME_REQUIRED');
+ const r=await pool.query('update scansave_users set first_name=$1,last_name=$2,address=$3::jsonb,updated_at=now() where id=$4 returning *',
+ [first_name,last_name,JSON.stringify(address),uid]);
+ if(!r.rows[0])throw Error('PROFILE_NOT_FOUND');
+ return publicUser(r.rows[0]);
+}
+function normalizeCoupon(c){
+ const store_id=clean(c.store_id,100),title=clean(c.title,160),code=clean(c.code,140)||null,
+ barcode_value=clean(c.barcode_value,140)||null,barcode_format=clean(c.barcode_format,25)||null,
+ valid_until=clean(c.valid_until,10)||null;
+ if(!/^[a-zA-Z0-9_-]{2,100}$/.test(store_id)||title.length<3||(!code&&!barcode_value)||
+   (valid_until&&!/^\d{4}-\d{2}-\d{2}$/.test(valid_until)))throw Error('COUPON_DETAILS_REQUIRED');
+ if(barcode_value&&!['code_128','upc_a','upc_e','ean_8','ean_13'].includes(barcode_format))throw Error('LINEAR_BARCODE_FORMAT_REQUIRED');
+ const discount_type=['fixed','percent','unknown'].includes(c.discount_type)?c.discount_type:'unknown';
+ const discount_value=money(c.discount_value),min_spend=money(c.min_spend);
+ if(Number.isNaN(discount_value)||Number.isNaN(min_spend)||(discount_type==='percent'&&discount_value!==null&&discount_value>10000))throw Error('INVALID_DISCOUNT');
+ return {store_id,title,code,barcode_value,barcode_format,valid_until,
+  discount_type,discount_value:discount_value===null?null:discount_value/100,
+  min_spend:min_spend===null?null:min_spend/100,
+  terms:clean(c.terms,1000),channel:['online','in_store','pickup','delivery','any','unknown'].includes(c.channel)?c.channel:'unknown',
+  store_zip:/^\d{5}$/.test(c.store_zip||'')?c.store_zip:null};
+}
+async function addCoupon(uid,raw){
+ need();const c=normalizeCoupon(raw);
+ const r=await pool.query('insert into scansave_coupons(user_id,store_id,title,code,barcode_value,barcode_format,discount_type,discount_value,min_spend,valid_until,terms,channel,store_zip) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning *',
+ [uid,c.store_id,c.title,c.code,c.barcode_value,c.barcode_format,c.discount_type,c.discount_value,c.min_spend,c.valid_until,c.terms,c.channel,c.store_zip]);
+ return r.rows[0];
+}
+async function listCoupons(uid,storeId){
+ need();const params=[uid],where=storeId?' and store_id=$2':'';if(storeId)params.push(storeId);
+ const r=await pool.query('select id,store_id,title,code,barcode_value,barcode_format,discount_type,discount_value,min_spend,valid_until,terms,channel,store_zip,created_at from scansave_coupons where user_id=$1'+where+' order by created_at desc limit 300',params);
+ return r.rows.map(x=>({...x,source:'user_added',redemption_verified:false}));
+}
+async function removeCoupon(uid,id){
+ need();const r=await pool.query('delete from scansave_coupons where user_id=$1 and id=$2 returning id',[uid,id]);return !!r.rowCount;
+}
+function normalizePurchase(x){
+ const before=money(String(x.before)),after=money(String(x.after)),id=clean(x.id,120),
+ date=clean(x.date,10);
+ if(!id||!Number.isFinite(before)||!Number.isFinite(after)||after>before||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('INVALID_RECEIPT');
+ return {id,date,before,after,store_id:clean(x.store_id,100)||null,stores:clean(x.stores||x.store_name,160)||'Purchase',category:x.category==='food'?'food':'shopping'};
+}
+async function addPurchase(uid,raw){
+ need();const p=normalizePurchase(raw);
+ const r=await pool.query('insert into scansave_purchases(id,user_id,purchase_date,store_id,store_name,category,before_cents,paid_cents) values($1,$2,$3,$4,$5,$6,$7,$8) on conflict(user_id,id) do nothing returning id',
+ [p.id,uid,p.date,p.store_id,p.stores,p.category,p.before,p.after]);return {stored:!!r.rowCount,id:p.id};
+}
+async function listPurchases(uid){
+ need();const r=await pool.query('select id,purchase_date,store_id,store_name,category,before_cents,paid_cents from scansave_purchases where user_id=$1 order by purchase_date desc,created_at desc limit 10000',[uid]);
+ return r.rows.map(x=>({id:x.id,date:typeof x.purchase_date==='string'?x.purchase_date:x.purchase_date.toISOString().slice(0,10),store_id:x.store_id,stores:x.store_name,category:x.category,before:x.before_cents/100,after:x.paid_cents/100,saved:(x.before_cents-x.paid_cents)/100}));
+}
+async function removePurchase(uid,id){
+ need();const r=await pool.query('delete from scansave_purchases where user_id=$1 and id=$2 returning id',[uid,id]);return !!r.rowCount;
+}
+module.exports={init,status,normalizeAddress,normalizeProfile,strongPassword,hashPassword,verifyPassword,bearer,normalizeCoupon,normalizePurchase,signup,signin,session,signout,updateProfile,addCoupon,listCoupons,removeCoupon,addPurchase,listPurchases,removePurchase};
