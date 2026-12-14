@@ -1,0 +1,92 @@
+'use strict';
+// Dedicated, authenticated JSON endpoints. No address, password or bearer token is logged.
+const account=require('./accounts');
+const prefixes=['/api/auth/','/api/user-coupons','/api/user-purchases'];
+const methods={
+ '/api/auth/status':['GET'],'/api/auth/signup':['POST'],'/api/auth/signin':['POST'],
+ '/api/auth/session':['GET'],'/api/auth/profile':['PATCH'],'/api/auth/signout':['POST'],
+ '/api/user-coupons':['GET','POST','DELETE'],'/api/user-purchases':['GET','POST','DELETE']
+};
+const safeError=e=>{
+ const allowed=['ADDRESS_REQUIRED','VALID_US_ADDRESS_REQUIRED','INVALID_PROFILE_FIELDS','PASSWORD_NEEDS_12_CHARS_WITH_LETTERS_AND_NUMBERS',
+ 'EMAIL_ALREADY_REGISTERED','INVALID_CREDENTIALS','NAME_REQUIRED','PROFILE_NOT_FOUND',
+ 'COUPON_DETAILS_REQUIRED','LINEAR_BARCODE_FORMAT_REQUIRED','INVALID_DISCOUNT','INVALID_RECEIPT'];
+ return allowed.includes(e.message)?e.message:'REQUEST_NOT_COMPLETED';
+};
+async function readBody(req,max=16000){
+ if(!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json'))throw Error('JSON_REQUIRED');
+ let text='';
+ for await(const part of req){
+  text+=part.toString('utf8');
+  if(text.length>max)throw Error('REQUEST_TOO_LARGE');
+ }
+ try{const obj=JSON.parse(text);if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error();return obj}
+ catch{throw Error('INVALID_JSON')}
+}
+async function handler(req,res,host,origin,json){
+ const route=host.pathname;
+ if(!methods[route])return false;
+ if(!methods[route].includes(req.method)){json(res,405,{error:'METHOD_NOT_ALLOWED'},origin);return true}
+ if(route==='/api/auth/status'){
+  await account.init();json(res,200,{status:'ok',account:account.status()},origin);return true;
+ }
+ if(!(await account.init())){
+  json(res,503,{error:'ACCOUNT_SERVICE_UNAVAILABLE',account:account.status()},origin);return true;
+ }
+ try{
+  if(route==='/api/auth/signup'){
+   const result=await account.signup(await readBody(req));
+   json(res,201,{status:'ok',...result},origin);return true;
+  }
+  if(route==='/api/auth/signin'){
+   const result=await account.signin(await readBody(req));
+   json(res,200,{status:'ok',...result},origin);return true;
+  }
+  const token=account.bearer(req.headers.authorization);
+  const user=await account.session(token);
+  if(!user){json(res,401,{error:'SIGN_IN_REQUIRED'},origin);return true}
+  if(route==='/api/auth/session'){
+   json(res,200,{status:'ok',profile:user},origin);return true;
+  }
+  if(route==='/api/auth/signout'){
+   await account.signout(token);json(res,200,{status:'ok',signed_out:true},origin);return true;
+  }
+  if(route==='/api/auth/profile'){
+   const updated=await account.updateProfile(user.id,await readBody(req));
+   json(res,200,{status:'ok',profile:updated},origin);return true;
+  }
+  if(route==='/api/user-coupons'){
+   if(req.method==='GET'){
+    const storeId=String(host.searchParams.get('store_id')||'').slice(0,100);
+    const result=await account.listCoupons(user.id,storeId);
+    json(res,200,{status:'ok',coupons:result},origin);return true;
+   }
+   if(req.method==='POST'){
+    const p=await readBody(req);
+    const result=await account.addCoupon(user.id,p);
+    json(res,201,{status:'ok',coupon:result,verification:'user_supplied_unverified',barcode_authorized:false},origin);return true;
+   }
+   const id=String(host.searchParams.get('id')||'');
+   if(!/^[0-9a-f-]{36}$/.test(id)){json(res,400,{error:'INVALID_COUPON_ID'},origin);return true}
+   json(res,200,{status:'ok',deleted:await account.removeCoupon(user.id,id)},origin);return true;
+  }
+  if(route==='/api/user-purchases'){
+   if(req.method==='GET'){
+    json(res,200,{status:'ok',purchases:await account.listPurchases(user.id)},origin);return true;
+   }
+   if(req.method==='POST'){
+    const result=await account.addPurchase(user.id,await readBody(req));
+    json(res,201,{status:'ok',...result},origin);return true;
+   }
+   const id=String(host.searchParams.get('id')||'').slice(0,120);
+   if(!id){json(res,400,{error:'INVALID_PURCHASE_ID'},origin);return true}
+   json(res,200,{status:'ok',deleted:await account.removePurchase(user.id,id)},origin);return true;
+  }
+ }catch(e){
+  const status=e.message==='EMAIL_ALREADY_REGISTERED'?409:e.message==='INVALID_CREDENTIALS'?401:
+   e.message==='ACCOUNT_STORAGE_UNAVAILABLE'?503:400;
+  json(res,status,{error:safeError(e)},origin);return true;
+ }
+ return true;
+}
+module.exports={handler,readBody};
