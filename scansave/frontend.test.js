@@ -72,7 +72,7 @@ function harness(opts={}){
   }else if(str.includes('/api/user-purchases')){
    if(method==='POST'){const body=JSON.parse(req.body);if(!state.purchases.some(x=>x.id===body.id))state.purchases.push({...body});payload={status:'ok',stored:true}}
    else if(method==='DELETE'){const id=new URL(str).searchParams.get('id');state.purchases=state.purchases.filter(x=>x.id!==id)}
-   else payload={status:'ok',purchases:state.purchases};
+   else payload={status:'ok',purchases:state.purchases.map(x=>({...x}))};
   }else if(str.includes('/api/user-coupons')){
    if(method==='POST'){const c=JSON.parse(req.body);state.coupons.push({...c,id:'00000000-0000-0000-0000-000000000001'});
     payload={status:'ok',coupon:state.coupons.at(-1)};status=201}
