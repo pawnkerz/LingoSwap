@@ -306,10 +306,9 @@ const server=http.createServer(async(req,res)=>{
   if(host.pathname==='/api/dining/search'){
    const chainId=text(host.searchParams.get('chain')||'',90),
     menu=text(host.searchParams.get('menu')||'',100),
-    zip=text(host.searchParams.get('zip')||'',15),
-    scan=text(host.searchParams.get('scan')||'',1200);
+    zip=text(host.searchParams.get('zip')||'',15);
    if(!chainId){json(res,400,{error:'CHAIN_REQUIRED'},origin);return}
-   const result=await dining.discover({chainId,menu,zip,scan});
+   const result=await dining.discover({chainId,menu,zip});
    json(res,result.status==='chain_not_found'?404:200,result,origin);return;
   }
   if(host.pathname==='/api/compare'){
