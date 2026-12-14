@@ -103,12 +103,19 @@ async function updateProfile(uid,input){
  return publicUser(r.rows[0]);
 }
 function normalizeCoupon(c){
- const store_id=clean(c.store_id,100),title=clean(c.title,160),code=clean(c.code,140)||null,
- barcode_value=clean(c.barcode_value,140)||null,barcode_format=clean(c.barcode_format,25)||null,
+ const store_id=clean(c.store_id,100),title=clean(c.title,160),
+ code=String(c.code??'').trim().slice(0,140)||null,
+ barcode_value=String(c.barcode_value??'').trim().slice(0,140)||null,
+ barcode_format=clean(c.barcode_format,25)||null,
  valid_until=clean(c.valid_until,10)||null;
  if(!/^[a-zA-Z0-9_-]{2,100}$/.test(store_id)||title.length<3||(!code&&!barcode_value)||
    (valid_until&&!/^\d{4}-\d{2}-\d{2}$/.test(valid_until)))throw Error('COUPON_DETAILS_REQUIRED');
- if(barcode_value&&!['code_128','upc_a','upc_e','ean_8','ean_13'].includes(barcode_format))throw Error('LINEAR_BARCODE_FORMAT_REQUIRED');
+ if((code&&/[\x00-\x1f\x7f]/.test(code))||
+    (barcode_value&&(/[\x00-\x1f\x7f]/.test(barcode_value)||
+     !['code_128','upc_a','upc_e','ean_8','ean_13'].includes(barcode_format))))
+   throw Error('LINEAR_BARCODE_FORMAT_REQUIRED');
+ if(valid_until&&(!Number.isFinite(Date.parse(valid_until+'T12:00:00Z'))||
+  new Date(valid_until+'T12:00:00Z').toISOString().slice(0,10)!==valid_until))throw Error('INVALID_EXPIRY_DATE');
  const discount_type=['fixed','percent','unknown'].includes(c.discount_type)?c.discount_type:'unknown';
  const discount_value=money(c.discount_value),min_spend=money(c.min_spend);
  if(Number.isNaN(discount_value)||Number.isNaN(min_spend)||(discount_type==='percent'&&discount_value!==null&&discount_value>10000))throw Error('INVALID_DISCOUNT');
