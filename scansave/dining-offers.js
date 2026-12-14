@@ -59,7 +59,10 @@ function normalizeContext(input={}){
  const membership=typeof input.membership==='boolean'?input.membership:null;
  return {restaurant_id:toText(input.restaurant_id,65),items,subtotal_cents:subtotal,
   zip,store_id:toText(input.store_id,70)||null,channel,membership,
-  local_datetime:localDatetime,barcode:inspectBarcode(input.barcode,input.barcode_format),
+  local_datetime:localDatetime,
+  order_at_iso:typeof input.order_at_iso==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(input.order_at_iso)&&Number.isFinite(Date.parse(input.order_at_iso))?
+   new Date(input.order_at_iso).toISOString():null,
+  barcode:inspectBarcode(input.barcode,input.barcode_format),
   // No raw receipt, order ID or personal barcode is echoed in result.
   has_scanned_barcode:!!toText(input.barcode),
   provided_offer_code:toText(input.promo_code,80)||null,
@@ -121,11 +124,24 @@ function evaluateOffer(o,ctx,atDate=new Date()){
  if(ctx.restaurant_id!==o.restaurant_id)addFail('Different restaurant');
  if(!o.rules_complete)addMissing('Full promotion rules not available from an approved source');
  if(!o.observed_at)addMissing('No verified source-check date');
+ else{
+  const age=Date.parse(o.observed_at);
+  if(!Number.isFinite(age)||age>atDate.getTime()+DAY||atDate.getTime()-age>7*DAY)
+   addMissing('Promotion source has not been recently verified');
+ }
  const rules=o.rules,now=ctx.local_datetime||atDate.toISOString().slice(0,16);
  const day=now.slice(0,10),hhmm=now.slice(11,16);
  const from=rules.valid_from,to=rules.valid_until;
  if(from&&day<from.slice(0,10))addFail('Offer not active yet');
  if(to&&day>to.slice(0,10))addFail('Offer expired');
+ if((from&&from.includes('T'))||(to&&to.includes('T'))){
+  if(!ctx.order_at_iso)addMissing('Order time zone required for exact expiration');
+  else{
+   const instant=Date.parse(ctx.order_at_iso);
+   if(from&&from.includes('T')&&Number.isFinite(Date.parse(from))&&instant<Date.parse(from))addFail('Offer not active at selected time');
+   if(to&&to.includes('T')&&Number.isFinite(Date.parse(to))&&instant>Date.parse(to))addFail('Offer expired at selected time');
+  }
+ }
  if(!to)addMissing('Expiration not verified');
  if(rules.days.length){
   if(!ctx.local_datetime)addMissing('Local order date/time required');
@@ -184,15 +200,21 @@ function calculateSavings(o,ctx){
  if(total===null||!o.discount)return null;
  const d=o.discount;
  let saving=null;
- if(d.type==='fixed'&&Number.isFinite(d.amount)&&d.amount>=0)saving=Math.round(d.amount*100);
- else if(d.type==='percent'&&Number.isFinite(d.amount)&&d.amount>=0&&d.amount<=100){
-  saving=Math.round(total*d.amount/100);
-  if(d.percent_cap_cents!==null)saving=Math.min(saving,d.percent_cap_cents)
- }else if(d.type==='bundle_fixed'&&d.bundle_price_cents!==null&&ctx.known_item_subtotal){
-  saving=Math.max(0,total-d.bundle_price_cents);
+ const scope=[...new Set([...o.rules.item_ids,...(d.item_ids||[])])];
+ const relevant=scope.length?ctx.items.filter(i=>scope.includes(i.id)||scope.includes(i.gtin)):ctx.items;
+ const scopedTotal=scope.length?
+  (relevant.length>0&&relevant.every(i=>i.unit_price_cents!==null)?
+   relevant.reduce((s,i)=>s+i.unit_price_cents*i.quantity,0):null):total;
+ if(d.type==='fixed'&&Number.isFinite(d.amount)&&d.amount>=0&&scopedTotal!==null)
+  saving=Math.min(scopedTotal,Math.round(d.amount*100));
+ else if(d.type==='percent'&&Number.isFinite(d.amount)&&d.amount>=0&&d.amount<=100&&scopedTotal!==null){
+  saving=Math.round(scopedTotal*d.amount/100);
+  if(d.percent_cap_cents!==null)saving=Math.min(saving,d.percent_cap_cents);
+ }else if(d.type==='bundle_fixed'&&d.bundle_price_cents!==null&&ctx.known_item_subtotal&&scope.length&&scopedTotal!==null){
+  saving=Math.max(0,scopedTotal-d.bundle_price_cents);
  }else if(d.type==='bogo'){
-  const item=ctx.items.find(i=>o.rules.item_ids.includes(i.id)||o.rules.item_ids.includes(i.gtin));
-  if(item?.unit_price_cents!=null&&item.quantity>=2)saving=item.unit_price_cents*Math.floor(item.quantity/2)
+  const item=relevant.find(i=>i.unit_price_cents!==null&&i.quantity>=2&&scope.length>0);
+  if(item)saving=item.unit_price_cents*Math.floor(item.quantity/2);
  }
  if(saving===null)return null;
  if(o.rules.max_discount_cents!==null)saving=Math.min(saving,o.rules.max_discount_cents);
@@ -257,6 +279,8 @@ function matchAndRank(raw,contextInput,now=new Date()){
    barcode:ctx.barcode,has_scanned_barcode:ctx.has_scanned_barcode},
   ranked_offers:all,ranked_combinations:combos,
   best_combination:combos[0]||null,
+  stacking_policy:POLICIES[ctx.restaurant_id]||{max_offers_per_order:1,source:null,
+   description:'Stacking not documented by a verified restaurant source; no combinations assumed.'},
   definitely_redeemable_count:0,checkout_verified:false,
   interpretation:combos.length?'Estimates are based on published, complete offer rules. Checkout confirmation remains mandatory.':
    'No currently sourced offer has enough verified order, item, location, date and stacking rules for a reliable discount total.',
