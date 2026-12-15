@@ -2,50 +2,44 @@ name: ScanSave API checks
 on:
   push:
     branches: [scansave-standalone-preview]
-    paths:
-      - 'scansave/server.js'
-      - 'scansave/server.test.js'
-      - 'scansave/compare.js'
-      - 'scansave/compare.test.js'
-      - 'scansave/dining.js'
-      - 'scansave/dining-offers.js'
-      - 'scansave/dining-offers.test.js'
-      - 'scansave/dining-api.test.js'
-      - 'scansave/store-discovery.js'
-      - 'scansave/store-discovery.test.js'
-      - 'scansave/brand-directory.json'
-      - 'scansave/accounts.js'
-      - 'scansave/account-routes.js'
-      - 'scansave/accounts.test.js'
-      - 'scansave/offer-rules.js'
-      - 'scansave/offer-rules.test.js'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'scansave/index.html'
-      - 'scansave/frontend.test.js'
-      - 'scansave/dining.test.js'
-      - 'scansave/dining-chains.json'
-      - 'scansave/stores.json'
-      - '.github/workflows/scansave-api-tests.yml'
+    paths: ['scansave/**', 'package.json', 'package-lock.json', '.github/workflows/scansave-api-tests.yml']
+  pull_request:
+    branches: [scansave-standalone-preview]
+    paths: ['scansave/**', 'package.json', 'package-lock.json', '.github/workflows/scansave-api-tests.yml']
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: scansave_test
+          POSTGRES_USER: scansave_test
+          POSTGRES_PASSWORD: scansave_local_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U scansave_test -d scansave_test"
+          --health-interval 5s --health-timeout 3s --health-retries 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
       - name: Check Node API syntax
         run: node --check scansave/server.js
-      - name: Run ScanSave backend tests
+      - name: Run ScanSave unit, DOM and PostgreSQL HTTP tests
+        env:
+          SCANSAVE_TEST_DATABASE_URL: postgresql://scansave_test:scansave_local_test@localhost:5432/scansave_test
         run: |
-          set +e
-          node --test scansave/server.test.js scansave/compare.test.js scansave/dining.test.js scansave/dining-offers.test.js scansave/dining-api.test.js scansave/store-discovery.test.js scansave/frontend.test.js scansave/accounts.test.js scansave/offer-rules.test.js > scansave-test-output.txt 2>&1
-          result=$?
-          cat scansave-test-output.txt
-          exit $result
+          set -o pipefail
+          node --test scansave/*.test.js 2>&1 | tee scansave-test-output.txt
       - name: Save test output
         if: always()
         uses: actions/upload-artifact@v4
@@ -53,4 +47,3 @@ jobs:
           name: scansave-test-output
           path: scansave-test-output.txt
           if-no-files-found: ignore
-
